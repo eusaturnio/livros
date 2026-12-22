@@ -6,7 +6,7 @@
   let fr; F.fonts = () => fr ||= Promise.all(['400 20px Literata', 'italic 400 20px Literata', '700 20px Literata', '500 20px Inter', '600 20px Caveat', '400 20px Lora', '400 20px Atkinson'].map(f => document.fonts.load(f, 'aãé').catch(() => { }))).then(() => { });
   const LETRA = { Literata: 'Literata', Lora: 'Lora', Inter: 'Inter', Atkinson: 'Atkinson' };
   B.sizes = [['Menor', 24], ['Normal', 28], ['Maior', 34], ['Bem grande', 40]];
-  B.newLay = () => ({ al: 'just', f: 'Literata', s: innerWidth < 700 ? 38 : 28 });
+  B.newLay = () => ({ al: 'just', ab: 1, f: 'Literata', s: innerWidth < 700 ? 38 : 28 });
 
   /* ---------- texto em memória (os dois últimos livros) ---------- */
   const docs = new Map(); B.doc = async id => { if (docs.has(id)) return docs.get(id); const p = DB.get('docs', id).then(d => { if (d?.blocks) index(d); return d || { id, blocks: [], toc: [], len: 0 }; }); docs.set(id, p); while (docs.size > 2) docs.delete(docs.keys().next().value); const d = await p; docs.set(id, d); return d; };
@@ -25,6 +25,13 @@
   /* alinhamento de cada parágrafo. "Original" segue o arquivo (sem nada definido, vale o padrão: esquerda);
      "Esquerda" e "Justificado" valem para todo o texto corrido, e só versos, dedicatórias e títulos curtos ficam como no livro */
   B.align = (b, al) => { const hd = b.t[0] === 'h', cr = b.al === 'c' || b.al === 'r'; if (hd) return cr ? b.al : al === 'orig' && b.al === 'l' ? 'l' : 'c'; if (al === 'orig') return b.al || 'l'; return cr && b.s.length < 140 ? b.al : al === 'left' ? 'l' : 'j'; };
+  /* parágrafo que abre cada capítulo: no texto justificado, recebe na primeira linha o mesmo recuo dos demais.
+     É deduzido da estrutura do livro a cada diagramação, nunca gravado no texto: se os capítulos mudarem, a regra acompanha.
+     Capítulo começa em um título principal, em um subtítulo que abre um arquivo ou se chama "Capítulo…", ou em um arquivo aberto por imagem.
+     Títulos, subtítulos, epígrafes, versos e dedicatórias, listas, imagens e separadores são pulados */
+  B.RECUO = 1.35; const CAPT = /^(cap[ií]tulo|chapter|parte|part|livro|book|canto|pr[óo]logo|ep[ií]logo|pref[áa]cio|introdu[çc][ãa]o|posf[áa]cio)\b|^([IVXLCDM]{1,7}|\d{1,3})[.:]?($|\s*[-–—:.]\s)/i, abre = (x, i) => x.t === 'h1' || x.t === 'h2' && (x.nb || CAPT.test(x.s)) || x.t === 'img' && x.nb || !i && x.t === 'p';
+  const corrido = (x, y) => { if (x.t !== 'p' || B.align(x, 'just') !== 'j' || /^\s*[•▪◦*]\s/.test(x.s) || !/\p{L}/u.test(x.s)) return false; if (x.s.length < 320 && (x.r || []).some(r => r[2] & 1 && r[0] <= 1 && r[1] >= x.s.length - 1)) return false; return !(x.s.length < 60 && y?.t === 'p' && !/[.!?…:;,"”»’)]$/.test(x.s.trim())); };
+  const aber = new WeakMap(); B.aberturas = (d, novo) => { let s = novo ? null : aber.get(d); if (!s) { s = new Set(); let esp = false; d.blocks.forEach((x, i) => { if (abre(x, i)) esp = true; if (esp && corrido(x, d.blocks[i + 1])) { s.add(i); esp = false; } }); aber.set(d, s); } return s; };
   B.mostly = b => { const d = B.docNow(b.id), n = {}; if (!d) return ''; for (const x of d.blocks) if (x.t === 'p') n[x.al || 'l'] = (n[x.al || 'l'] || 0) + 1; return Object.entries(n).sort((p, q) => q[1] - p[1])[0]?.[0] || ''; };
   /* ---------- diagramação: devolve uma página a partir da posição `pos` ---------- */
   function one(d, l, pos, rich) {
@@ -36,7 +43,7 @@
       if (b.t === 'img') { const z = d.dim?.[b.src] || [600, 400], mw = HW - 2 * MX, mh = BOT - TOP + l.s, k = Math.min(mw / z[0], mh / z[1], Math.max(1.4, 260 / Math.max(z[0], z[1]))), w = z[0] * k, h = z[1] * k; if (!first && y + h > BOT + 10) { end = b.o; break; } const ty = first && h > mh * .8 ? TOP - l.s + (mh - h) / 2 : y - l.s * .5; it.push({ img: b.src, x: (HW - w) / 2, y: ty, w, h }); y = ty + h + LH * 1.3; continue; }
       const hd = b.t[0] === 'h', h1 = b.t === 'h1', k = h1 ? 1.5 : b.t === 'h2' ? 1.12 : b.t === 'q' ? .94 : 1, lh = hd ? Math.round(l.s * k * 1.26) : LH, base = h1 ? 1 : b.t === 'h2' ? 2 : 0, x0 = MX + (b.t === 'q' ? 40 : 0), full = HW - 2 * x0;
       if (hd && !c) { if (h1) y = first ? y + LH * 2.4 : y + LH * .4; else if (!first) y += LH * .8; if (!first && y > BOT - lh - LH * 3) { end = b.o; break; } }
-      const A = B.align(b, l.al), prev = d.blocks[i - 1], ind = hd || A === 'c' || A === 'r' || c || !prev || prev.t !== 'p' && prev.t !== 'q' ? 0 : l.s * 1.35, runs = b.r || [], stAt = p => { let s = base; for (const r of runs) if (p >= r[0] && p < r[1]) s ^= r[2]; return s; };
+      const A = B.align(b, l.al), prev = d.blocks[i - 1], ind = hd || A === 'c' || A === 'r' || c || (!prev || prev.t !== 'p' && prev.t !== 'q') && !(l.ab && l.al === 'just' && B.aberturas(d).has(i)) ? 0 : l.s * B.RECUO, runs = b.r || [], stAt = p => { let s = base; for (const r of runs) if (p >= r[0] && p < r[1]) s ^= r[2]; return s; };
       /* palavras: trechos com o mesmo estilo dentro de cada palavra */
       const s = b.s; let p = c, line = [], lw = 0, lead = !c, stop = false; const sp = width(font(l, base & 2, k), ' '), put = last => {
         const av = full - (lead ? ind : 0), tw = line.reduce((a, q) => a + q.w, 0), n = line.length - 1; let g = sp, x = x0 + (lead ? ind : 0); if (A === 'c') x = (HW - tw - n * sp) / 2; else if (A === 'r') x = HW - x0 - tw - n * sp; else if (A === 'j' && !hd && !last && n > 0) { g = (av - tw) / n; if (g > sp * 5.5) g = sp; } if (rich) { const o = { y, hd, ws: [] }; for (const q of line) { let X = x; for (const e of q.e) { o.ws.push({ s: e.s, x: X, w: e.w, f: e.f, a: b.o + e.a, n: e.n }); X += e.w; } x += q.w + g; } it.push(o); } else it.push({ hd }); y += lh; line = []; lw = 0; lead = false;
@@ -53,7 +60,7 @@
     }
     return { it, end: end ?? d.len, a: pos };
   }
-  B.paginate = async (d, l, step) => { await F.fonts(); const st = [0]; let p = 0, t = performance.now(); for (;;) { const r = one(d, l, p, false); if (r.end >= d.len) break; if (r.end <= p) { p++; continue; } p = r.end; st.push(p); if (performance.now() - t > 24) { step && step(p / d.len); await F.wait(0); t = performance.now(); } } return st; };
+  B.paginate = async (d, l, step) => { await F.fonts(); B.aberturas(d, true); const st = [0]; let p = 0, t = performance.now(); for (;;) { const r = one(d, l, p, false); if (r.end >= d.len) break; if (r.end <= p) { p++; continue; } p = r.end; st.push(p); if (performance.now() - t > 24) { step && step(p / d.len); await F.wait(0); t = performance.now(); } } return st; };
 
   /* ---------- páginas ↔ posição ---------- */
   B.count = b => b.kind === 'texto' ? b.st.length + 1 : b.n;           // em livros de texto, a página 1 é a folha de rosto
@@ -130,7 +137,7 @@
     const id = U.uid(), now = Date.now(); let cov = P.cover, own = !!cov; if (cov) try { const im = await F.loadImg(cov); if (im.width < 40) throw 0; } catch (e) { cov = null; own = false; } if (!cov) cov = await F.makeCover(P.title, P.author, [...P.title].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7));
     const im = await F.loadImg(cov), q = Math.min(1, 1400 / im.height); if (q < 1) { const c = F.cv(im.width * q, im.height * q), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); cov = await F.toBlob(c, 'image/jpeg', .9); } await DB.put('blobs', { id: id + ':capa', blob: cov });
     const b = { id, kind: P.kind, fmt: P.fmt, size: P.size, title: P.title, author: P.author, desc: P.desc, year: P.year, genres: P.genres, lang: (P.lang || 'pt').toLowerCase(), cover: { img: id + ':capa', r: im.height / im.width, own, ...F.coverColors(im) }, nota: 0, pub: null, added: now, opened: 0, pos: 0, started: false, reads: [], pastas: [], marks: [], fitas: [], toc: [], lay: B.newLay() };
-    if (P.kind === 'texto') { const d = index({ id, lang: b.lang, blocks: P.blocks, dim: {} }), used = new Set(P.blocks.filter(x => x.t === 'img').map(x => x.src)); for (const k of used) { let bl = P.res.get(k), ok = false; try { const m = await F.loadImg(bl); d.dim[k] = [m.width, m.height]; ok = true; if (m.width * m.height > 4e6) { const s = Math.sqrt(4e6 / (m.width * m.height)), c = F.cv(m.width * s, m.height * s); c.getContext('2d').drawImage(m, 0, 0, c.width, c.height); bl = await F.toBlob(c, 'image/jpeg', .88); } } catch (e) { } if (ok) await DB.put('blobs', { id: id + ':' + k, blob: bl }); } d.blocks = d.blocks.filter(x => x.t !== 'img' || d.dim[x.src]); let map = 0; if (d.blocks.length !== P.blocks.length) { const keep = new Set(d.blocks), nm = []; for (const x of P.blocks) { nm.push(map); if (keep.has(x)) map++; } for (const t of P.toc) t.b = Math.min(nm[t.b] ?? 0, d.blocks.length - 1); index(d); } if (!d.blocks.length) d.blocks.push({ t: 'p', s: '(Este livro não tem texto.)' }), index(d); b.lv = 2; b.orig = d.blocks.some(x => x.al); b.len = d.len; b.st = await B.paginate(d, b.lay, step); b.toc = (P.toc.length ? P.toc : d.blocks.map((x, i) => x.t === 'h1' && { t: x.s.slice(0, 140), b: i }).filter(Boolean)).map(t => ({ t: t.t, p: d.blocks[Math.min(t.b, d.blocks.length - 1)].o })).sort((a, z) => a.p - z.p); await DB.put('docs', d); }
+    if (P.kind === 'texto') { const d = index({ id, lang: b.lang, blocks: P.blocks, dim: {} }), used = new Set(P.blocks.filter(x => x.t === 'img').map(x => x.src)); for (const k of used) { let bl = P.res.get(k), ok = false; try { const m = await F.loadImg(bl); d.dim[k] = [m.width, m.height]; ok = true; if (m.width * m.height > 4e6) { const s = Math.sqrt(4e6 / (m.width * m.height)), c = F.cv(m.width * s, m.height * s); c.getContext('2d').drawImage(m, 0, 0, c.width, c.height); bl = await F.toBlob(c, 'image/jpeg', .88); } } catch (e) { } if (ok) await DB.put('blobs', { id: id + ':' + k, blob: bl }); } d.blocks = d.blocks.filter(x => x.t !== 'img' || d.dim[x.src]); let map = 0; if (d.blocks.length !== P.blocks.length) { const keep = new Set(d.blocks), nm = []; for (const x of P.blocks) { nm.push(map); if (keep.has(x)) map++; } for (const t of P.toc) t.b = Math.min(nm[t.b] ?? 0, d.blocks.length - 1); index(d); } if (!d.blocks.length) d.blocks.push({ t: 'p', s: '(Este livro não tem texto.)' }), index(d); b.lv = 3; b.orig = d.blocks.some(x => x.al); b.len = d.len; b.st = await B.paginate(d, b.lay, step); b.toc = (P.toc.length ? P.toc : d.blocks.map((x, i) => x.t === 'h1' && { t: x.s.slice(0, 140), b: i }).filter(Boolean)).map(t => ({ t: t.t, p: d.blocks[Math.min(t.b, d.blocks.length - 1)].o })).sort((a, z) => a.p - z.p); await DB.put('docs', d); }
     else { b.n = P.n; b.toc = P.toc.map(t => ({ t: t.t, p: t.b })); if (P.kind === 'pdf') { await DB.put('files', { id: id + ':0', blob: new Blob([await file.arrayBuffer()], { type: 'application/pdf' }) }); await DB.put('docs', { id, txt: P.txt }); } else for (const [k, v] of P.res) await DB.put('blobs', { id: id + ':' + k, blob: v }); }
     B.setPages(b); B.byId.set(id, b); return b;
   };
@@ -138,10 +145,15 @@
   B.save = b => { const { pages, ...r } = b; return DB.put('books', r); };
   B.remove = async b => { B.byId.delete(b.id); B.forget(b.id); if (pdf?.id === b.id) pdf = null; for (const s of ['blobs', 'files', 'pages']) await DB.delOf(s, b.id); await DB.del('docs', b.id); await DB.del('books', b.id); };
   /* mudar a letra do livro de papel refaz as páginas; as anotações à mão ficam na página em que foram feitas */
-  B.setLay = async (b, l, step) => { const d = await B.doc(b.id), pos = b.pos; b.st = await B.paginate(d, l, step); b.lay = l; b.lv = 2; B.relayout(b.id); B.setPages(b); b.pos = pos; await B.save(b); };
+  B.setLay = async (b, l, step) => { const d = await B.doc(b.id), pos = b.pos; b.st = await B.paginate(d, l, step); b.lay = l; b.lv = 3; B.relayout(b.id); B.setPages(b); b.pos = pos; await B.save(b); };
   /* lê de novo o arquivo de um livro antigo só para aproveitar o alinhamento original; o texto precisa ser o mesmo */
   B.reread = async (b, P) => { const d = await B.doc(b.id), a = d.blocks.filter(x => x.t !== 'img'), n = (P.blocks || []).filter(x => x.t !== 'img'); if (a.length !== n.length || a.some((x, i) => x.s !== n[i].s)) return false; a.forEach((x, i) => { if (n[i].al) x.al = n[i].al; else delete x.al; }); b.orig = a.some(x => x.al); await DB.put('docs', d); await B.setLay(b, { ...b.lay, al: 'orig' }); return true; };
   /* livros paginados por uma versão anterior: refaz as páginas uma vez, com as regras novas de alinhamento */
-  B.renew = async b => { if (b.kind !== 'texto' || b.lv === 2) return; const al = b.lay.al === 'left' ? 'left' : b.lay.al === 'orig' && b.orig ? 'orig' : 'just'; if (al === 'just') { b.lay = { ...b.lay, al }; b.lv = 2; B.relayout(b.id); return B.save(b); } await B.setLay(b, { ...b.lay, al }); };
+  B.renew = async b => {
+    if (b.kind !== 'texto' || b.lv === 3) return; await renew2(b); if (b.lv === 3) return;
+    /* recuo de abertura nos livros que já estavam na estante; com desenhos à mão, só quando a pessoa escolher Justificado de novo, porque o texto anda e o desenho não */
+    if (b.lay.al === 'just' && !b.lay.ab && !await B.hasInk(b)) return B.setLay(b, { ...b.lay, ab: 1 }); b.lv = 3; await B.save(b);
+  };
+  const renew2 = async b => { if (b.lv === 2) return; const al = b.lay.al === 'left' ? 'left' : b.lay.al === 'orig' && b.orig ? 'orig' : 'just'; if (al === 'just') { b.lay = { ...b.lay, al }; b.lv = 2; B.relayout(b.id); return B.save(b); } await B.setLay(b, { ...b.lay, al }); };
   B.hasInk = async b => (await DB.keys('pages', b.id)).length > 0;
 })();
