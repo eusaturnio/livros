@@ -196,3 +196,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 @media(max-width:699px){.mais .fila{margin:0 -20px;padding:4px 20px 6px}.md .card.lado.inf{width:100%}.livro .ch{left:34px;right:34px}}
 @media(max-height:700px){.vt{padding-top:68px;gap:11px}.vh h2{font-size:22px;line-height:32px}.vp{padding:11px;gap:8px}.vp .bt{min-height:46px}.vp .vl{min-height:50px}}
 @media(max-height:560px){.vt{overflow-y:auto;touch-action:pan-x pan-y}.vc{flex:none;height:210px}}
+/* ir para a página e buscar, no painel aberto durante a leitura */
+.irp{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:10px 8px 10px 18px;border-radius:22px;background:var(--fill)}.irp>div{flex:1;min-width:0;display:grid;gap:8px}.irp span{font-size:14px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums}.irp input{width:100%}
+/* a tela do livro aberto em 3D saiu: o livro abre direto na leitura */
+#bh,#bs{display:none!important}

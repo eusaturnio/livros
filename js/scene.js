@@ -74,7 +74,7 @@
   /* só os livros próximos do centro existem em 3D; os outros são criados ao se aproximar */
   const NEAR = 9, born = (b, i, list) => { const o = makeBook(b), p = place(i, list); objs.set(b.id, o); Object.assign(o, { x: p.x, y: p.y, z: p.z, ry: p.ry, rx: p.rx, sc: p.sc }); if (!F.bitmapNow(b.cover.img)) F.bitmap(b.cover.img).then(() => S.refresh(b)); return o; };
   S.setBooks = list => {
-    const keep = new Set(list.map(b => b.id)); for (const [id, o] of objs) if (!keep.has(id)) { freeBook(o); objs.delete(id); }
+    const keep = new Set(list.map(b => b.id)); for (const [id, o] of objs) if (!keep.has(id) && o !== S.cur) { freeBook(o); objs.delete(id); }
     list.forEach(b => { const o = objs.get(b.id); if (o) { o.b = b; o.ar = ratio(b); sizeBook(o); } });
     S.books = list; S.target = clamp(S.target, 0, Math.max(0, list.length - 1)); S.dirty = true;
   };
@@ -203,19 +203,9 @@
 
   /* ---------- abrir / fechar ---------- */
   const openEnd = o => ({ x: 0, y: 0, z: 0, ry: -HALF, rx: 0, sc: 1 });
-  S.openBook = async (id, k) => {
-    const o = objs.get(id); S.mode = 'opening'; S.cur = o; S.drag = false; S.pos = clamp(k, 0, o.b.pages.length - 1); S.open = 0; S.flat = 0; for (let i = -7; i <= 7; i++) texOf(Math.round(S.pos) + i);
-    const a = { x: o.x, y: o.y, z: o.z, ry: o.ry, rx: o.rx, sc: o.sc }, b = openEnd(o); o.g.visible = true;
-    await F.tween(620, (e, t) => { S.exit = F.ease.in(clamp(t * 1.25, 0, 1)); S.lift = e; const up = Math.sin(t * Math.PI) * 1.2; for (const q of ['x', 'y', 'ry', 'rx', 'sc']) o[q] = lerp(a[q], b[q], e); o.z = lerp(a.z, b.z, e) + up; apply(o); S.dirty = true; });
-    S.exit = 1; S.lift = 1; S.leafOn = true; o.f.visible = o.k.visible = o.s.visible = false;
-    await F.tween(980, e => { S.open = e; o.g.visible = e < .035; S.dirty = true; }, t => F.ease.sine(Math.pow(t, .85))); S.open = 1; S.mode = 'book'; S.dirty = true;
-  };
-  S.closeBook = async () => {
-    const o = S.cur; S.mode = 'closing'; const i = S.books.indexOf(o.b); if (i >= 0) { S.target = S.scroll = i; }
-    await F.tween(720, e => { S.open = 1 - e; o.g.visible = S.open < .035; S.dirty = true; }, t => F.ease.sine(t)); S.leafOn = false; o.f.visible = o.k.visible = o.s.visible = true; clearLeaves(); sizeBook(o); o.g.visible = true;
-    const a = openEnd(o), b = i >= 0 ? place(i) : a; await F.tween(600, (e, t) => { S.exit = 1 - F.ease.out(clamp(t * 1.15 - .1, 0, 1)); S.lift = 1 - e; for (const q of ['x', 'y', 'ry', 'rx', 'sc']) o[q] = lerp(a[q], b[q], e); o.z = lerp(a.z, b.z, e) + Math.sin(t * Math.PI) * 1.2; apply(o); S.dirty = true; });
-    S.exit = 0; S.lift = 0; S.cur = null; S.mode = 'library'; S.dirty = true;
-  };
+  /* o livro abre direto na leitura; a cena só entra para anotar, já com a página em tamanho real, e serve para virar a folha */
+  S.openNow = (b, k, rect) => { let o = objs.get(b.id); if (!o) { o = makeBook(b); objs.set(b.id, o); if (!F.bitmapNow(b.cover.img)) F.bitmap(b.cover.img).then(() => S.refresh(b)); } S.mode = 'book'; S.cur = o; S.drag = false; S.pos = clamp(k, 0, b.pages.length - 1); Object.assign(o, openEnd(o)); o.g.visible = o.f.visible = o.k.visible = o.s.visible = false; S.open = S.lift = S.exit = S.flat = 1; S.leafOn = true; S.rect = rect; S.dirty = true; };
+  S.shut = () => { const o = S.cur; if (!o) return; S.leafOn = false; clearLeaves(); o.f.visible = o.k.visible = o.s.visible = true; sizeBook(o); const i = S.books.indexOf(o.b); if (i < 0) { freeBook(o); objs.delete(o.b.id); } else { S.target = S.scroll = i; const p = place(i); Object.assign(o, { x: p.x, y: p.y, z: p.z, ry: p.ry, rx: p.rx, sc: p.sc }); o.g.visible = true; } S.cur = null; S.open = S.flat = S.lift = S.exit = 0; S.mode = 'library'; S.dirty = true; };
 
   /* ---------- virar páginas ---------- */
   let flipT = 0; S.max = () => S.cur.b.pages.length - 1;

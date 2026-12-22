@@ -1,7 +1,7 @@
 /* Livros — aplicação: estados (estante → livro aberto → página), transições contínuas, navegação, posição de leitura e atalhos. */
 (function () {
   const F = window.Folha, U = F.u, S = F.scene, L = F.lib, E = F.edit, T = F.tray, R = F.render, B = F.book, ST = F.stats, { el, $, btn } = F, { clamp, lerp } = U, DB = F.db;
-  const A = F.app = { book: null, n: 1 }, pages = new Map(); let gl, busy = false, from = null, chrono = 0; F.mode = 'busy';
+  const A = F.app = { book: null, n: 1 }, pages = new Map(); let gl, busy = false, chrono = 0; F.mode = 'busy';
   const mode = m => { F.mode = m; if (m !== 'edit') document.body.classList.remove('zoomed'); document.body.dataset.mode = m; if (m !== 'edit') { T.closePop(); T.closeSheet(); } if (['library', 'book', 'edit'].includes(m)) queueMicrotask(() => F.web?.track()); };
   A.idx = () => clamp(Math.round(S.pos), 0, (A.book?.pages.length || 1) - 1); A.pageNo = () => A.n;
   const count = () => B.count(A.book), firstOf = i => Math.min(B.first(i), count()), both = () => !E.single();
@@ -17,23 +17,25 @@
   const settle = () => { const i = A.idx(); if (Math.max(1, i * 2) > A.n || i * 2 + 1 < A.n || both()) A.setPos(firstOf(i), Math.min(count(), i * 2 + 1)); else A.setPos(A.n, A.n); };
 
   /* ---------- abrir e fechar ---------- */
-  A.openBook = async (b, n) => {
-    if (busy || F.mode !== 'library') return; busy = true; const i = S.books.indexOf(b); if (Math.round(S.target) !== i) S.focus(i); A.book = b; F.theme.tint(b); b.opened = Date.now(); n ??= b.done || !b.started ? 1 : B.pageOf(b, b.pos); A.n = clamp(n, 1, count()); mode('opening'); await B.ready({ b: b.id, i: B.spreadOf(A.n) }).catch(() => { }); await S.openBook(b.id, B.spreadOf(A.n)); mode('book'); busy = false; settle(); L.paint(); ending = false;
+  /* abre direto na leitura em tela cheia */
+  A.openBook = async (b, pos) => {
+    if (busy || F.mode !== 'library') return; busy = true;
+    try { await B.renew(b); const i = S.books.indexOf(b); if (i >= 0) S.focus(i); A.book = b; F.theme.tint(b); b.opened = Date.now(); A.n = clamp(pos != null ? B.pageOf(b, pos) : b.done || !b.started ? 1 : B.pageOf(b, b.pos), 1, count()); ending = false; mode('book'); if (S.ok) hideGL(); await F.reader.open(false, pos); }
+    catch (e) { console.error(e); F.toast('Não consegui abrir este livro.'); if (F.reader.on) await F.reader.close(); A.book = null; F.theme.tint(); mode('library'); L.paint(); }
+    busy = false;
   };
-  /* de qualquer tela: leva até a estante 3D e abre o livro com a mesma animação */
   A.openFrom = async (b, pos) => {
-    if (busy) return; L.closeAll(); await B.renew(b); if (F.reader?.on) await F.reader.close(); if (F.mode === 'edit') await A.leave(); if (A.book && A.book !== b) await A.closeBook(true); if (A.book === b) return pos == null ? null : A.goPos(pos); if (F.mode !== 'library') return;
-    if (!S.ok) { A.book = b; A.n = B.pageOf(b, pos ?? b.pos); return F.reader.open(); } const origin = { tab: L.tab, view: L.view }; if (!S.books.includes(b)) { const l = L.shown(); S.setBooks([b, ...l]); } from = L.is3D() ? null : origin; S.focus(S.books.indexOf(b)); if (from) { gl.classList.remove('off'); S.start(); S.snap(); document.body.dataset.v3 = '1'; } await F.wait(F.calm ? 10 : from ? 120 : 380); await A.openBook(b, pos == null ? undefined : B.pageOf(b, pos));
+    if (busy) return; L.closeAll(); if (A.book === b) return pos == null ? null : A.goPos(pos); if (A.book) await A.closeBook(true); return A.openBook(b, pos);
   };
   A.closeBook = async quick => {
     if (busy || !A.book) return; if (F.mode === 'edit') await A.leave(); if (F.mode !== 'book') return; const b = A.book; if (!quick && !ending && atEnd() && !b.done) { ending = true; return L.theEnd(b); }
-    busy = true; ST.stop(); save.cancel(); L.saveBook(b); L.closeAll(); mode('closing'); await S.closeBook(); A.book = null; F.theme.tint(); pages.clear(); if (from) { L.tab = from.tab; L.view = from.view; from = null; } mode('library'); busy = false; L.sync(b.id); L.paint();
+    busy = true; ST.stop(); save.cancel(); L.saveBook(b); L.closeAll(); A.book = null; F.theme.tint(); pages.clear(); mode('library'); L.sync(b.id); L.paint(); await F.reader.close(); busy = false;
   };
-  A.home = async () => { if (F.reader?.on) await F.reader.close(); if (F.mode === 'edit') await A.leave(); ending = true; await A.closeBook(true); L.tab = 'inicio'; L.paint(); };
-  let ending = false; const atEnd = () => A.book && count() > 2 && A.idx() * 2 + 1 >= count();
+  A.home = async () => { if (F.mode === 'edit') await A.leave(); ending = true; await A.closeBook(true); L.tab = 'inicio'; L.paint(); };
+  let ending = false; const atEnd = () => A.book && count() > 2 && A.n >= count();
 
   /* ---------- navegar no livro ---------- */
-  A.goPage = async n => { const b = A.book; n = clamp(n, 1, count()); const i = B.spreadOf(n); A.n = n; if (F.mode === 'edit') { if (B.spreadOf(n) !== spread()) await A.turn(i - spread(), n % 2); else if (E.single()) await E.setHalf(n % 2); return seen(); } if (F.mode !== 'book') return; await S.go(i); A.n = n; if (both()) settle(); else A.setPos(n); };
+  A.goPage = async n => { const b = A.book; n = clamp(n, 1, count()); const i = B.spreadOf(n); A.n = n; if (F.mode === 'edit') { if (B.spreadOf(n) !== spread()) await A.turn(i - spread(), n % 2); else if (E.single()) await E.setHalf(n % 2); return seen(); } if (F.reader?.on) return F.reader.go(B.posOf(b, n)); };
   A.goPos = async p => { const n = B.pageOf(A.book, p); if (F.reader?.on) return F.reader.go(p); await A.goPage(n); };
   A.relay = async (b, l) => { const p = b.pos, n0 = A.n, at = B.posOf(b, n0); await B.setLay(b, l); if (A.book === b) { S.pagesChanged(B.spreadOf(B.pageOf(b, at))); S.dropTextures(); pages.clear(); A.n = B.pageOf(b, at); await B.ready({ b: b.id, i: B.spreadOf(A.n) }); if (F.mode === 'edit') { F.mode = 'edit'; E.half = A.n % 2; await E.open(await A.page(b.pages[B.spreadOf(A.n)])); chrome(); } L.bookBar(); } b.pos = p; L.saveBook(b); };
   /* apaga uma anotação da lista de marcações, sem precisar abrir a página */
@@ -45,12 +47,17 @@
   /* ---------- página de perto: anotar ---------- */
   const spread = () => A.book.pages.indexOf(E.page.id), showGL = () => { gl.classList.remove('off'); S.start(); S.renderNow(); }, hideGL = () => { gl.classList.add('off'); S.stop(); };
   const seen = () => { const i = spread(); if (both()) A.setPos(firstOf(i), Math.min(count(), i * 2 + 1)); else A.setPos(Math.max(1, i * 2 + E.half)); chrome(); };
-  A.enter = async (n, tool) => {
-    if (busy || !A.book || F.mode !== 'book') return; busy = true; const b = A.book; n = clamp(n ?? A.n, 1, count()); const k = B.spreadOf(n); mode('opening'); if (Math.abs(S.pos - k) > .01) await S.go(k); E.half = n % 2; const p = await A.page(b.pages[k]); await F.readyPage(p); await S.zoomIn(E.rect()); F.mode = 'edit'; T.pick(tool || 'mao'); await E.open(p); mode('edit'); await F.wait(60); hideGL(); busy = false; seen();
+  /* da leitura para a página de papel, sem passar pelo livro em 3D; `volta` guarda o ponto exato da leitura */
+  let volta = null; A.enter = async (n, tool) => {
+    const Q = F.reader; if (busy || !A.book || !Q?.on || !S.ok) return; busy = true; const b = A.book, n0 = clamp(A.n, 1, count()); n = clamp(n ?? n0, 1, count()); const k = B.spreadOf(n), pos = n === n0 ? Q.pos() : B.posOf(b, n);
+    E.half = n % 2; const p = await A.page(b.pages[k]); await F.readyPage(p); S.openNow(b, k, E.rect()); F.mode = 'edit'; T.pick(tool || 'mao'); await E.open(p); mode('edit'); hideGL(); volta = { k, half: E.half, pos }; await Q.close(true); busy = false; seen();
   };
-  A.annotate = () => { const go = () => T.pen(); if (F.mode === 'book') A.enter(A.n, T.last && T.last !== 'mao' && T.last !== 'borracha' ? T.last : 'esfero'); else if (F.mode === 'edit') go(); };
+  A.annotate = () => A.enter(A.n, T.last && T.last !== 'mao' && T.last !== 'borracha' ? T.last : 'esfero');
   const texNow = () => { S.setPageTexture(E.page.id, E.snapshot(F.light ? 1200 : 1600)); }, rectNow = () => ({ x: E.v.x, y: E.v.y, w: F.PW * E.v.s, h: F.PH * E.v.s });
-  A.leave = async () => { if (busy) { if (F.mode === 'edit') setTimeout(A.leave, 70); return; } if (F.mode !== 'edit') return; busy = true; E.flush(); E.deselect(true); const p = E.page; await new Promise(r => requestAnimationFrame(r)); texNow(); const rect = rectNow(); S.flat = 1; S.rect = rect; S.pos = spread(); showGL(); mode('closing'); await S.zoomOut(rect); await E.save(); pages.set(p.id, p); E.page = null; mode('book'); busy = false; L.paint(); };
+  A.leave = async opts => {
+    if (busy) { if (F.mode === 'edit') setTimeout(A.leave, 70); return; } if (F.mode !== 'edit') return; busy = true; E.flush(); E.deselect(true); const b = A.book, p = E.page, k = spread(), same = volta?.k === k && (both() || volta.half === E.half), n = both() ? firstOf(k) : Math.max(1, k * 2 + E.half); await E.save(); pages.set(p.id, p);
+    A.n = n; const pos = same ? volta.pos : B.posOf(b, n); volta = null; await F.reader.open(opts === true, pos); await F.wait(F.calm ? 0 : 240); E.page = null; mode('book'); S.shut(); hideGL(); busy = false; L.bookBar();
+  };
   /* virar a folha sem sair da página: a cena 3D assume, com a folha curvando em tamanho real */
   const lend = async () => { E.flush(); E.deselect(true); texNow(); E.save(); S.flat = 1; S.rect = rectNow(); S.pos = spread(); showGL(); mode('turning'); };
   const land = async k => { const p = await A.page(A.book.pages[k]); await E.save(); if (E.page && E.page !== p) pages.set(E.page.id, E.page); await F.readyPage(p); F.mode = 'edit'; await E.open(p); mode('edit'); await F.wait(50); hideGL(); seen(); };
@@ -68,12 +75,11 @@
   F.on('turn', d => A.turn(d)); F.on('leave', () => A.leave()); F.on('tapmid', () => { if (E.single()) document.body.classList.toggle('notray'), F.emit('tray'); });
 
   /* ---------- leitura em tela cheia ---------- */
-  A.read = async opts => { if (!A.book) return; if (F.mode === 'edit') { A.n = both() ? firstOf(spread()) : spread() * 2 + E.half; await A.leave(); } await F.reader.open(opts); };
-  A.fromReader = async (pos, n) => { if (!S.ok) { L.saveBook(A.book); A.book = null; mode('library'); return L.paint(); } A.n = n; S.pos = B.spreadOf(n); S.pagesChanged(S.pos); S.dropTextures(); S.kick(); L.bookBar(); };
+  A.read = async opts => { if (F.mode === 'edit') return A.leave(opts); if (F.reader.on && opts) F.reader.opts(); };
 
   /* ---------- moldura do editor ---------- */
   let eu, er, en, mk; const chrome = () => { if (!E.page) return; const h = E.can(); eu.disabled = !h.undo; er.disabled = !h.redo; const i = spread(), n = both() ? Math.min(count(), i * 2 + 1) : i * 2 + E.half; en.textContent = `${Math.max(1, n)} de ${count()}`; $('#prev').disabled = i === 0; const on = A.hasRibbon(); mk.classList.toggle('tn', on); mk.classList.toggle('cheio', on); };
-  const mountEd = p => p.append(el('div', { id: 'el', class: 'bar0' }, el('div', { class: 'gl' }, btn('left', 'Voltar ao livro (Esc)', () => A.leave())), el('div', { class: 'gl' }, eu = btn('undo', 'Desfazer (Ctrl+Z)', E.undo), er = btn('redo', 'Refazer (Ctrl+Shift+Z)', E.redo, 'xs'))), en = el('div', { id: 'en' }), el('div', { id: 'er', class: 'bar0' }, el('div', { class: 'gl' }, mk = btn('mark', 'Marcar esta página', () => A.ribbon(), 'xs'), btn('type', 'Ajustes de leitura', () => L.paperOpts(A.book)), btn('full', 'Ler em tela cheia (F)', () => A.read())), el('div', { class: 'gl fl xs' }, btn('check', 'Concluir', () => A.leave()))), el('button', { id: 'prev', class: 'side', type: 'button', 'aria-label': 'Página anterior', html: F.ico('left', 22), onclick: () => A.turn(-1) }), el('button', { id: 'next', class: 'side', type: 'button', 'aria-label': 'Próxima página', html: F.ico('right', 22), onclick: () => A.turn(1) }));
+  const mountEd = p => p.append(el('div', { id: 'el', class: 'bar0' }, el('div', { class: 'gl' }, btn('left', 'Voltar à leitura (Esc)', () => A.leave())), el('div', { class: 'gl' }, eu = btn('undo', 'Desfazer (Ctrl+Z)', E.undo), er = btn('redo', 'Refazer (Ctrl+Shift+Z)', E.redo, 'xs'))), en = el('div', { id: 'en' }), el('div', { id: 'er', class: 'bar0' }, el('div', { class: 'gl' }, mk = btn('mark', 'Marcar esta página', () => A.ribbon(), 'xs'), btn('type', 'Ajustes de leitura', () => L.paperOpts(A.book)), btn('full', 'Ler em tela cheia (F)', () => A.read())), el('div', { class: 'gl fl xs' }, btn('check', 'Concluir', () => A.leave()))), el('button', { id: 'prev', class: 'side', type: 'button', 'aria-label': 'Página anterior', html: F.ico('left', 22), onclick: () => A.turn(-1) }), el('button', { id: 'next', class: 'side', type: 'button', 'aria-label': 'Próxima página', html: F.ico('right', 22), onclick: () => A.turn(1) }));
   F.on('hist', chrome);
 
   /* ---------- gestos sobre a cena 3D ---------- */
