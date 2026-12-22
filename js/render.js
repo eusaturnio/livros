@@ -31,6 +31,8 @@
     if (p === 2) for (let i = 0; i < w; i += h * .26) g.fillRect(i, 0, h * .1, h); if (p === 3) for (let j = 0; j < 3; j++) g.fillRect(0, h * (.16 + j * .29), w, h * .1);
     g.globalAlpha = .1; g.fillStyle = '#000'; g.fillRect(0, 0, w, h * .035); g.fillRect(0, h * .965, w, h * .035); g.restore();
   }
+  /* uma faixa de fita sobre uma linha de texto (o mesmo desenho da fita solta) */
+  R.strip = (g, x, y, w, h, c, p) => { g.save(); g.translate(x, y); tape(g, { w, h, c, p }); g.restore(); };
   /* bilhete adesivo com letra de mão; o tamanho da letra se ajusta ao texto */
   R.noteLines = (g, s, w, h) => { let z = 46, L; const wrap = () => { g.font = `600 ${z}px Caveat, cursive`; L = []; for (const p of s.split('\n')) { let l = ''; for (const q of p.split(' ')) { const t = l ? l + ' ' + q : q; if (g.measureText(t).width > w && l) { L.push(l); l = q; } else l = t; } L.push(l); } return L.length * z * .98 > h || L.some(l => g.measureText(l).width > w); }; while (wrap() && z > 17) z -= 2; return [L, z]; };
   function note(g, { w, h, c, s }) { const m = 12; g.save(); g.shadowColor = 'rgba(30,20,10,.32)'; g.shadowBlur = 11 * Math.hypot(g.getTransform().a, g.getTransform().b); g.shadowOffsetY = 4 * Math.hypot(g.getTransform().a, g.getTransform().b); g.fillStyle = c; g.fillRect(m, m, w - 2 * m, h - 2 * m); g.shadowColor = 'transparent'; g.fillStyle = 'rgba(0,0,0,.045)'; g.fillRect(m, m, w - 2 * m, 30); if (s) { const [L, z] = R.noteLines(g, s, w - 2 * m - 36, h - 2 * m - 50); g.fillStyle = '#2f2a22'; g.textBaseline = 'alphabetic'; L.forEach((l, i) => g.fillText(l, m + 18, m + 34 + z * (.72 + i * .98))); } g.restore(); }

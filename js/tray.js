@@ -16,8 +16,9 @@
   const cfg = T.cfg = id => T.set[id] ||= { size: tools[id].tam?.[2], tip: 0, ...tools[id].def };
   T.cur = () => ({ id: T.tool, d: tools[T.tool], ...cfg(T.tool), c: T.colorOf(T.tool) });
   const OWN = new Set(['marcatexto', 'fita', 'bilhete']);            // estes guardam a própria cor
+  T.tapes = ['#f2a7a0', '#8fc9c4', '#f0cf72', '#a9b7e6', '#cdb4e6', '#e9dfc9'];
   T.colorOf = id => OWN.has(id) ? (cfg(id).c || (id === 'marcatexto' ? F.book.marks.amarelo : tools[id].cor)) : T.color;
-  const PALS = { tinta: ['#2348a8', '#d0342c', '#1d1c22', '#3f7f5a', '#8a4fa3', '#c8772b', '#6b6b76'], marcatexto: Object.values(F.book.marks), fita: ['#f2a7a0', '#8fc9c4', '#f0cf72', '#a9b7e6', '#cdb4e6', '#e9dfc9'], bilhete: ['#fdeb8c', '#ffc9d6', '#bfe8cf', '#c3ddff', '#ffd6a8'] };
+  const PALS = { tinta: ['#2348a8', '#d0342c', '#1d1c22', '#3f7f5a', '#8a4fa3', '#c8772b', '#6b6b76'], marcatexto: Object.values(F.book.marks), fita: T.tapes, bilhete: ['#fdeb8c', '#ffc9d6', '#bfe8cf', '#c3ddff', '#ffd6a8'] };
   T.drawing = () => !!B.all[T.tool];
 
   /* ---------- arte dos instrumentos (desenhos próprios em SVG; --k é a cor escolhida) ---------- */
@@ -89,8 +90,8 @@
   const area = () => { const w = el('div', { class: 'ars', role: 'group', 'aria-label': 'Formato da seleção' }); [['lasso', 'Contorno livre'], ['rect', 'Retângulo']].forEach(([ic, n], i) => { const on = T.boxed() === !!i, b = F.btn(ic, n, () => { cfg('tesoura').box = !!i; save(); F.emit('tool'); drawBar(); }, on ? 'on' : ''); b.setAttribute('aria-pressed', on); w.append(b); }); return w; };
   /* ajustes rápidos: quatro espessuras, opacidade (ou modo) e acesso às propriedades completas */
   const drawBar = () => {
-    if (!bar) return; const id = T.tool, d = tools[id], c = cfg(id), on = !!T.bar && id !== 'mao' && id !== 'bilhete', modes = !B.all[id] && d.pontas; bar.classList.toggle('on', on); bar.inert = !on; if (!on) return; const kids = [];
-    if (id === 'marcatexto') { kids.push(T.chips(['Seguir as linhas', 'Livre'], +!!c.livre, i => { c.livre = !!i; save(); F.emit('tool'); drawBar(); })); if (!c.livre) return bar.replaceChildren(...kids); }
+    if (!bar) return; const id = T.tool, d = tools[id], c = cfg(id), on = !!T.bar && id !== 'mao' && id !== 'bilhete', modes = !B.all[id] && d.pontas; bar.classList.toggle('on', on); bar.classList.toggle('duas', id === 'fita'); bar.inert = !on; if (!on) return; const kids = [];
+    if (id === 'marcatexto' || id === 'fita') { kids.push(T.chips(['Seguir as linhas', 'Livre'], +!!c.livre, i => { c.livre = !!i; save(); F.emit('tool'); drawBar(); })); if (!c.livre) { if (modes) kids.push(T.chips(d.pontas, c.tip, i => { c.tip = i; save(); F.emit('tool'); drawBar(); })); return bar.replaceChildren(...kids); } }
     if (modes) kids.push(T.chips(d.pontas, c.tip, i => { c.tip = i; save(); F.emit('tool'); drawBar(); })); if (id === 'tesoura') kids.push(area());
     if (d.tam && !(id === 'borracha' && c.tip === 2)) { const [a, z] = d.tam, m = d.tam[2], ps = [clamp(m * .42, a, z), clamp(m * .7, a, z), m, clamp(m * 1.9, a, z)].map(U.r2), near = ps.reduce((q, v, i) => Math.abs(Math.log(v / c.size)) < Math.abs(Math.log(ps[q] / c.size)) ? i : q, 0); kids.push(el('div', { class: 'dots', role: 'group', 'aria-label': 'Espessura' }, ps.map((v, i) => el('button', { type: 'button', class: i === near ? 'on' : '', 'aria-label': 'Espessura ' + v, 'aria-pressed': i === near, title: 'Espessura ' + String(v).replace('.', ','), onclick: () => { c.size = v; save(); F.emit('tool'); drawBar(); } }, el('i', { style: `width:${[6, 10, 15, 21][i]}px;height:${[6, 10, 15, 21][i]}px` }))))); }
     if (B.all[id] || id === 'formas' && !small()) { const r = el('input', { type: 'range', min: '.05', max: '1', step: '.01', class: 'op', 'aria-label': 'Opacidade', title: 'Opacidade' }); r.value = c.op; r.oninput = () => { c.op = +r.value; }; r.onchange = () => { save(); F.emit('tool'); }; r.style.setProperty('--k', T.colorOf(id)); kids.push(r); }
