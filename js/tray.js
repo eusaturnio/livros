@@ -16,8 +16,8 @@
   const cfg = T.cfg = id => T.set[id] ||= { size: tools[id].tam?.[2], tip: 0, ...tools[id].def };
   T.cur = () => ({ id: T.tool, d: tools[T.tool], ...cfg(T.tool), c: T.colorOf(T.tool) });
   const OWN = new Set(['marcatexto', 'fita', 'bilhete']);            // estes guardam a própria cor
-  T.colorOf = id => OWN.has(id) ? (cfg(id).c || (id === 'marcatexto' ? '#ffe14d' : tools[id].cor)) : T.color;
-  const PALS = { tinta: ['#2348a8', '#d0342c', '#1d1c22', '#3f7f5a', '#8a4fa3', '#c8772b', '#6b6b76'], marcatexto: ['#ffe14d', '#8fe3b0', '#ffb3c7', '#a5d5ff', '#ffc27a'], fita: ['#f2a7a0', '#8fc9c4', '#f0cf72', '#a9b7e6', '#cdb4e6', '#e9dfc9'], bilhete: ['#fdeb8c', '#ffc9d6', '#bfe8cf', '#c3ddff', '#ffd6a8'] };
+  T.colorOf = id => OWN.has(id) ? (cfg(id).c || (id === 'marcatexto' ? F.book.marks.amarelo : tools[id].cor)) : T.color;
+  const PALS = { tinta: ['#2348a8', '#d0342c', '#1d1c22', '#3f7f5a', '#8a4fa3', '#c8772b', '#6b6b76'], marcatexto: Object.values(F.book.marks), fita: ['#f2a7a0', '#8fc9c4', '#f0cf72', '#a9b7e6', '#cdb4e6', '#e9dfc9'], bilhete: ['#fdeb8c', '#ffc9d6', '#bfe8cf', '#c3ddff', '#ffd6a8'] };
   T.drawing = () => !!B.all[T.tool];
 
   /* ---------- arte dos instrumentos (desenhos próprios em SVG; --k é a cor escolhida) ---------- */
@@ -79,7 +79,7 @@
   const bubble = (b, id) => { let u = $('.bub'); if (!u) document.body.append(u = el('div', { class: 'bub' }, el('i'))); const r = b.getBoundingClientRect(), s = Math.max(2, cfg(id).size * (F.edit?.v?.s || 1)); u.style.left = r.left + r.width / 2 + 'px'; u.style.bottom = innerHeight - r.top + 20 + 'px'; u.firstChild.style.cssText = `width:${s}px;height:${s}px;background:${B.all[id] ? T.colorOf(id) : '#fff'}`; };
   let drawn = ''; T.paint = () => {
     if (!root) return; root.style.setProperty('--k', T.color); root.style.setProperty('--k2', T.prev); const key = T.favs.join() + small();
-    if (key !== drawn) { drawn = key; slots.replaceChildren(...T.favs.map(id => { const b = el('button', { type: 'button', class: 'ts', 'data-t': id, 'aria-label': tools[id].nome, title: tools[id].nome, html: `<span class="tw">${art(id, 46)}</span><small>${{ esfero: 'Caneta', grafite: 'Lápis', marcatexto: 'Marca-texto', fita: 'Fita', bilhete: 'Bilhete', borracha: 'Borracha' }[id]}</small>` }); bindTool(b, id); return b; })); }
+    if (key !== drawn) { drawn = key; slots.replaceChildren(...T.favs.map(id => { const b = el('button', { type: 'button', class: 'ts', 'data-t': id, 'aria-label': tools[id].nome, title: tools[id].nome, html: `<span class="tw">${art(id, 46)}</span><small>${{ esfero: 'Caneta', grafite: 'Lápis', marcatexto: small() ? 'Marcar' : 'Marca-texto', fita: 'Fita', bilhete: 'Bilhete', borracha: 'Borracha' }[id]}</small>` }); bindTool(b, id); return b; })); }
     for (const b of slots.children) { const on = b.dataset.t === T.tool; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (OWN.has(b.dataset.t)) b.style.setProperty('--k', T.colorOf(b.dataset.t)); }
     const cur = T.colorOf(T.tool), l = PALS[T.tool] || PALS.tinta, n = innerWidth > 900 ? 7 : 5; root.classList.toggle('livre', T.tool === 'mao' || T.tool === FIX);
     wells.replaceChildren(...l.slice(0, n).map(c => el('button', { type: 'button', class: 'cw' + (c === cur ? ' on' : ''), style: `--c:${c}`, 'aria-label': 'Cor ' + c, title: c, onclick: () => T.use(c) })), el('button', { type: 'button', class: 'cw rbw', id: 'orb', 'data-keep': '', 'aria-label': 'Mais cores', title: 'Mais cores', style: `--c:${cur}`, onclick: e => T.colors(e.currentTarget) })); drawBar();
@@ -90,6 +90,7 @@
   /* ajustes rápidos: quatro espessuras, opacidade (ou modo) e acesso às propriedades completas */
   const drawBar = () => {
     if (!bar) return; const id = T.tool, d = tools[id], c = cfg(id), on = !!T.bar && id !== 'mao' && id !== 'bilhete', modes = !B.all[id] && d.pontas; bar.classList.toggle('on', on); bar.inert = !on; if (!on) return; const kids = [];
+    if (id === 'marcatexto') { kids.push(T.chips(['Seguir as linhas', 'Livre'], +!!c.livre, i => { c.livre = !!i; save(); F.emit('tool'); drawBar(); })); if (!c.livre) return bar.replaceChildren(...kids); }
     if (modes) kids.push(T.chips(d.pontas, c.tip, i => { c.tip = i; save(); F.emit('tool'); drawBar(); })); if (id === 'tesoura') kids.push(area());
     if (d.tam && !(id === 'borracha' && c.tip === 2)) { const [a, z] = d.tam, m = d.tam[2], ps = [clamp(m * .42, a, z), clamp(m * .7, a, z), m, clamp(m * 1.9, a, z)].map(U.r2), near = ps.reduce((q, v, i) => Math.abs(Math.log(v / c.size)) < Math.abs(Math.log(ps[q] / c.size)) ? i : q, 0); kids.push(el('div', { class: 'dots', role: 'group', 'aria-label': 'Espessura' }, ps.map((v, i) => el('button', { type: 'button', class: i === near ? 'on' : '', 'aria-label': 'Espessura ' + v, 'aria-pressed': i === near, title: 'Espessura ' + String(v).replace('.', ','), onclick: () => { c.size = v; save(); F.emit('tool'); drawBar(); } }, el('i', { style: `width:${[6, 10, 15, 21][i]}px;height:${[6, 10, 15, 21][i]}px` }))))); }
     if (B.all[id] || id === 'formas' && !small()) { const r = el('input', { type: 'range', min: '.05', max: '1', step: '.01', class: 'op', 'aria-label': 'Opacidade', title: 'Opacidade' }); r.value = c.op; r.oninput = () => { c.op = +r.value; }; r.onchange = () => { save(); F.emit('tool'); }; r.style.setProperty('--k', T.colorOf(id)); kids.push(r); }
@@ -158,5 +159,5 @@
 
   /* ---------- lembrar preferências ---------- */
   const save = T.save = F.debounce(() => F.db.kv('bandeja', { tool: T.tool, color: T.color, prev: T.prev, recents: T.recents, pal: T.pal, pals: T.pals, set: T.set, press: T.press, favs: T.favs, lru: T.lru, bar: T.bar }).catch(() => { }), 300);
-T.load = async () => { const s = await F.db.kv('bandeja'); if (s) { for (const k in s.set) if (!tools[k]) delete s.set[k]; const { favs, tool, bar: _, ...q } = s; Object.assign(T, q); if (tools[tool] && tool !== 'mao') T.last = tool; } T.tool = 'mao'; if (!T.recents.length) T.recents = [T.color, T.prev]; };
+T.load = async () => { const s = await F.db.kv('bandeja'); if (s) { for (const k in s.set) if (!tools[k]) delete s.set[k]; const { favs, tool, bar: _, ...q } = s; Object.assign(T, q); if (tools[tool] && tool !== 'mao') T.last = tool; } const mc = T.set.marcatexto; if (mc?.c && F.book.old[mc.c]) mc.c = F.book.marks[F.book.old[mc.c]]; T.tool = 'mao'; if (!T.recents.length) T.recents = [T.color, T.prev]; };
 })();

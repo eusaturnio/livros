@@ -22,13 +22,14 @@
   /* ---------- desenho de cada tipo no espaço local ---------- */
   const smoothLoop = (g, l) => { const n = l.length; g.moveTo((l[n - 2] + l[0]) / 2, (l[n - 1] + l[1]) / 2); for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; g.quadraticCurveTo(l[i], l[i + 1], (l[i] + l[j]) / 2, (l[i + 1] + l[j + 1]) / 2); } g.closePath(); };
   const headAt = (g, x, y, a, w) => { const L = w * 3.2 + 7; g.beginPath(); g.moveTo(x - Math.cos(a - .5) * L, y - Math.sin(a - .5) * L); g.lineTo(x, y); g.lineTo(x - Math.cos(a + .5) * L, y - Math.sin(a + .5) * L); g.stroke(); };
-  /* fita adesiva: bordas picotadas, um pouco transparente, com cinco estampas */
+  /* fita adesiva: bordas picotadas, bem transparente, com cinco estampas; as letras embaixo continuam legíveis */
+  const C2 = c => F.col.mix(c, '#ffffff', .1);
   function tape(g, { w, h, c, p }) {
-    g.save(); g.beginPath(); g.moveTo(0, 0); for (let i = 1; i <= 8; i++) g.lineTo(i % 2 ? h * .1 : 0, i * h / 8); for (let i = 8; i >= 0; i--) g.lineTo(w - (i % 2 ? h * .1 : 0), i * h / 8); g.closePath(); g.clip(); g.globalAlpha = .84; g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.55)';
+    g.save(); g.beginPath(); g.moveTo(0, 0); for (let i = 1; i <= 8; i++) g.lineTo(i % 2 ? h * .1 : 0, i * h / 8); for (let i = 8; i >= 0; i--) g.lineTo(w - (i % 2 ? h * .1 : 0), i * h / 8); g.closePath(); g.clip(); g.globalAlpha = .5; g.fillStyle = c; g.fillRect(0, 0, w, h); g.globalAlpha = .62; g.fillStyle = C2(c);
     if (p === 0) for (let i = -h; i < w; i += h * .42) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.lineTo(i + h * 1.18, 0); g.lineTo(i + h * .18, h); g.fill(); }
     if (p === 1) for (let i = 0, k = h * .34; i < w; i += k) for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(i + (j % 2) * k / 2 + k / 4, (j + .5) * h / 3, h * .055, 0, TAU); g.fill(); }
     if (p === 2) for (let i = 0; i < w; i += h * .26) g.fillRect(i, 0, h * .1, h); if (p === 3) for (let j = 0; j < 3; j++) g.fillRect(0, h * (.16 + j * .29), w, h * .1);
-    g.globalAlpha = .16; g.fillStyle = '#fff'; g.fillRect(0, h * .06, w, h * .2); g.fillStyle = '#000'; g.globalAlpha = .07; g.fillRect(0, h * .9, w, h * .1); g.restore();
+    g.globalAlpha = .1; g.fillStyle = '#000'; g.fillRect(0, 0, w, h * .035); g.fillRect(0, h * .965, w, h * .035); g.restore();
   }
   /* bilhete adesivo com letra de mão; o tamanho da letra se ajusta ao texto */
   R.noteLines = (g, s, w, h) => { let z = 46, L; const wrap = () => { g.font = `600 ${z}px Caveat, cursive`; L = []; for (const p of s.split('\n')) { let l = ''; for (const q of p.split(' ')) { const t = l ? l + ' ' + q : q; if (g.measureText(t).width > w && l) { L.push(l); l = q; } else l = t; } L.push(l); } return L.length * z * .98 > h || L.some(l => g.measureText(l).width > w); }; while (wrap() && z > 17) z -= 2; return [L, z]; };
@@ -75,7 +76,7 @@
     for (const e of it.er || []) R.eraseSeg(g, e);
     const o = { c, x, y, w: c.width / s, h: c.height / s, s, px: c.width * c.height }; if (!part) { const old = cache.get(it); if (old) used -= old.px; cache.delete(it); cache.set(it, o); used += o.px; trim(); } return o;
   };
-  R.mixOf = it => it.t === 'stroke' ? B.all[it.tool].mix : it.mix || 'source-over';
+  R.mixOf = it => it.t === 'fita' ? 'multiply' : it.t === 'stroke' ? B.all[it.tool].mix : it.mix || 'source-over';
   R.alphaOf = it => (it.op ?? 1) * (it.t === 'stroke' ? B.all[it.tool].alfa : 1);
 
   /* ---------- mistura: arrasta ou esfuma o que já está na camada de tinta ---------- */
@@ -94,8 +95,8 @@
     if (it.t === 'erase') { const m = mat(it); g.save(); g.setTransform(S * m[0], S * m[1], S * m[2], S * m[3], S * (m[4] - ox), S * (m[5] - oy)); R.eraseSeg(g, it.e); g.restore(); return; }
     if (it.t === 'blend') { g.save(); for (const u of it.subs) { const f = R.blendRun(g, it, S, ox, oy); for (let i = 0; i < u.p.length; i += 3) f(u.p[i], u.p[i + 1]); } g.restore(); return; }
     const r = R.raster(it, S, view); if (!r) return; const m = mat(it);
-    /* marca-texto: o papel embaixo entra multiplicado no próprio traço, e as letras continuam nítidas */
-    if (g.paper && it.tool === 'marcatexto') { const b = R.box(it), W = g.canvas.width, H = g.canvas.height, x0 = clamp(Math.floor((b.x - ox) * S), 0, W), y0 = clamp(Math.floor((b.y - oy) * S), 0, H), w = Math.ceil(Math.min(W, (b.x + b.w - ox) * S + 1)) - x0, h = Math.ceil(Math.min(H, (b.y + b.h - oy) * S + 1)) - y0; if (w < 1 || h < 1) return; const c = F.cv(w, h), q = c.getContext('2d'), put = () => { q.setTransform(S * m[0], S * m[1], S * m[2], S * m[3], S * (m[4] - ox) - x0, S * (m[5] - oy) - y0); q.drawImage(r.c, r.x, r.y, r.w, r.h); }; F.drawPaper(q, g.paper, S, ox + x0 / S, oy + y0 / S); q.globalCompositeOperation = 'multiply'; q.globalAlpha = R.alphaOf(it); put(); q.globalCompositeOperation = 'destination-in'; q.globalAlpha = 1; put(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(c, x0, y0); g.restore(); return; }
+    /* marca-texto e fita: o que está embaixo entra multiplicado na própria cor, e as letras continuam nítidas */
+    if (g.paper && (it.tool === 'marcatexto' || it.t === 'fita')) { const b = R.box(it), W = g.canvas.width, H = g.canvas.height, x0 = clamp(Math.floor((b.x - ox) * S), 0, W), y0 = clamp(Math.floor((b.y - oy) * S), 0, H), w = Math.ceil(Math.min(W, (b.x + b.w - ox) * S + 1)) - x0, h = Math.ceil(Math.min(H, (b.y + b.h - oy) * S + 1)) - y0; if (w < 1 || h < 1) return; const c = F.cv(w, h), q = c.getContext('2d'), put = () => { q.setTransform(S * m[0], S * m[1], S * m[2], S * m[3], S * (m[4] - ox) - x0, S * (m[5] - oy) - y0); q.drawImage(r.c, r.x, r.y, r.w, r.h); }; F.drawPaper(q, g.paper, S, ox + x0 / S, oy + y0 / S); q.setTransform(1, 0, 0, 1, 0, 0); q.drawImage(g.canvas, x0, y0, w, h, 0, 0, w, h); q.globalCompositeOperation = 'multiply'; q.globalAlpha = R.alphaOf(it); put(); q.globalCompositeOperation = 'destination-in'; q.globalAlpha = 1; if (it.t === 'fita') { const k = F.cv(w, h), kg = k.getContext('2d'), q0 = q; const mk = () => { kg.setTransform(S * m[0], S * m[1], S * m[2], S * m[3], S * (m[4] - ox) - x0, S * (m[5] - oy) - y0); kg.drawImage(r.c, r.x, r.y, r.w, r.h); }; for (let i = 0; i < 9; i++) mk(); q0.setTransform(1, 0, 0, 1, 0, 0); q0.drawImage(k, 0, 0); } else put(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(c, x0, y0); g.restore(); return; }
     g.save(); g.globalAlpha = R.alphaOf(it); g.globalCompositeOperation = R.mixOf(it); g.imageSmoothingQuality = 'high';
     const pure = m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && Math.abs(r.s - S) < 1e-3;
     if (pure) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(r.c, Math.round((r.x + m[4] - ox) * S), Math.round((r.y + m[5] - oy) * S)); }
