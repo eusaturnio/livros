@@ -1,5 +1,7 @@
 # Livros
 
+**Abrir o aplicativo: https://eusaturnio.github.io/livros/**
+
 Estante de leitura no navegador. Você adiciona seus arquivos, eles viram livros em 3D que abrem e folheiam, e dá para ler em tela cheia, sublinhar, colar fitas e bilhetes e acompanhar metas.
 
 ![Estante do Livros](icons/capa.jpg)
@@ -21,7 +23,7 @@ O aplicativo funciona sem internet depois da primeira visita. A única consulta 
 
 ## Publicação
 
-O repositório ainda não está publicado. Ao ativar o GitHub Pages na branch `main`, o endereço será https://eusaturnio.github.io/livros/. Qualquer hospedagem de arquivos estáticos com HTTPS serve.
+O GitHub Pages publica a branch `main` em https://eusaturnio.github.io/livros/: cada envio atualiza o site. Qualquer outra hospedagem de arquivos estáticos com HTTPS serve.
 
 Ao publicar uma alteração, mude o número em `const V = 'livros-2'` no `sw.js`: quem já usa recebe o aviso de versão nova.
 
