@@ -22,7 +22,7 @@
   };
   /* de qualquer tela: leva até a estante 3D e abre o livro com a mesma animação */
   A.openFrom = async (b, pos) => {
-    if (busy) return; L.closeAll(); if (F.reader?.on) await F.reader.close(); if (F.mode === 'edit') await A.leave(); if (A.book && A.book !== b) await A.closeBook(true); if (A.book === b) return pos == null ? null : A.goPos(pos); if (F.mode !== 'library') return;
+    if (busy) return; L.closeAll(); await B.renew(b); if (F.reader?.on) await F.reader.close(); if (F.mode === 'edit') await A.leave(); if (A.book && A.book !== b) await A.closeBook(true); if (A.book === b) return pos == null ? null : A.goPos(pos); if (F.mode !== 'library') return;
     if (!S.ok) { A.book = b; A.n = B.pageOf(b, pos ?? b.pos); return F.reader.open(); } const origin = { tab: L.tab, view: L.view }; if (!S.books.includes(b)) { const l = L.shown(); S.setBooks([b, ...l]); } from = L.is3D() ? null : origin; S.focus(S.books.indexOf(b)); if (from) { gl.classList.remove('off'); S.start(); S.snap(); document.body.dataset.v3 = '1'; } await F.wait(F.calm ? 10 : from ? 120 : 380); await A.openBook(b, pos == null ? undefined : B.pageOf(b, pos));
   };
   A.closeBook = async quick => {
@@ -112,6 +112,6 @@
   (async () => {
     gl = $('#gl'); await DB.open(); await F.fonts(); S.ok = S.init(gl); if (!S.ok) gl.classList.add('off'); await F.theme.init(); L.mount($('#ui')); L.mountBook($('#ui')); E.mount($('#ed')); mountEd($('#ed')); await T.load(); T.mount($('#ed')); sceneInput(); S.onFrame = L.focusChanged;
     const f = await DB.kv('filtros'); if (f) { L.fo.ord = f.ord || L.fo.ord; L.view = f.view === 'grid' ? 'grid' : 'row'; } S.view = 'row'; if (!await DB.kv('visto')) { try { $('#load').textContent = 'Preparando a sua estante…'; await F.guia?.(); await DB.kv('visto', 1); } catch (e) { console.error(e); } }
-    await L.reload(); mode('library'); L.sync(); const i0 = S.books.reduce((m, b, i, a) => b.opened > a[m].opened ? i : m, 0); S.scroll = S.target = S.books.length ? i0 : 0; L.paint(); $('#load').remove(); if (!DB.persistent()) F.toast('Este navegador bloqueou o armazenamento: os livros somem ao fechar a página.'); navigator.storage?.persist?.().catch(() => { }); F.ready = true; F.web?.start();
+    await L.reload(); setTimeout(() => F.online.fill(), 4000); mode('library'); L.sync(); const i0 = S.books.reduce((m, b, i, a) => b.opened > a[m].opened ? i : m, 0); S.scroll = S.target = S.books.length ? i0 : 0; L.paint(); $('#load').remove(); if (!DB.persistent()) F.toast('Este navegador bloqueou o armazenamento: os livros somem ao fechar a página.'); navigator.storage?.persist?.().catch(() => { }); F.ready = true; F.web?.start();
   })();
 })();

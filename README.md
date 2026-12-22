@@ -19,13 +19,13 @@ Aplicativo web estático: não há servidor, conta nem etapa de compilação. Li
 
 ## Rede
 
-O aplicativo funciona sem internet depois da primeira visita. A única consulta externa é a nota do público: ao adicionar um livro, título e autor são enviados ao [Open Library](https://openlibrary.org). Dá para desligar em Ajustes.
+O aplicativo funciona sem internet depois da primeira visita. As consultas externas buscam nota, sinopse, gênero, ano e capa na Apple Livros (Brasil) e no [Open Library](https://openlibrary.org); só o título e o autor são enviados. O Google Livros entra na busca quando se guarda uma chave própria em Ajustes. A busca automática pode ser desligada em Ajustes.
 
 ## Publicação
 
 O GitHub Pages publica a branch `main` em https://eusaturnio.github.io/livros/: cada envio atualiza o site. Qualquer outra hospedagem de arquivos estáticos com HTTPS serve.
 
-Ao publicar uma alteração, mude o número em `const V = 'livros-3'` no `sw.js`: quem já usa recebe o aviso de versão nova.
+Ao publicar uma alteração, mude o número em `const V = 'livros-4'` no `sw.js`: quem já usa recebe o aviso de versão nova.
 
 Para testar no computador, sirva a pasta (`python3 -m http.server`) e abra `http://localhost:8000`. Abrir o `index.html` com dois cliques não basta para PDF e Kindle.
 
