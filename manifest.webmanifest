@@ -3,8 +3,8 @@
   "description": "Estante de leitura: EPUB, PDF, MOBI, AZW3, TXT, DOCX, FB2 e CBZ, com livros em 3D, tela cheia, anotações e metas.",
   "display": "standalone", "display_override": ["standalone"], "orientation": "any", "background_color": "#f7f7fa", "theme_color": "#f7f7fa", "categories": ["books", "productivity"],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/livro-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/livro-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/livro-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
