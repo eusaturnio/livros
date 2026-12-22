@@ -1,8 +1,8 @@
-# Folha: cadernos de desenho
+# Livros: cadernos de desenho
 
-**Abrir o aplicativo: https://eusaturnio.github.io/folha/**
+Cópia independente do [Folha](https://github.com/eusaturnio/folha), com armazenamento próprio no navegador. Importa também projetos `.json` exportados pelo Folha.
 
-![Biblioteca de cadernos do Folha](icons/capa.jpg)
+![Biblioteca de cadernos do Livros](icons/capa.jpg)
 
 Cadernos 3D que abrem e folheiam com páginas que se curvam. São 12 instrumentos de desenho, cada um com o próprio traço, além de borracha, esfuminho, tesoura, formas, régua, imagens e modelos de papel. Dá para bloquear objetos, exportar em PNG e PDF e usar sem internet.
 
@@ -10,15 +10,15 @@ Aplicativo web estático: não há servidor, conta nem etapa de compilação. Os
 
 ## Publicação
 
-Este repositório é publicado pelo GitHub Pages a partir da branch `main`: cada envio atualiza o site.
+Este repositório ainda não está publicado. Ao ativar o GitHub Pages na branch `main`, o endereço será https://eusaturnio.github.io/livros/ e cada envio atualizará o site.
 
 ### Em outra hospedagem
 
-Envie **o conteúdo desta pasta** para qualquer hospedagem de arquivos estáticos com HTTPS (Netlify, Cloudflare Pages, Vercel, GitHub Pages ou a sua). Os caminhos são relativos, então funciona também em subpasta. Com HTTPS o Folha pode ser instalado como aplicativo e abre sem internet depois da primeira visita.
+Envie **o conteúdo desta pasta** para qualquer hospedagem de arquivos estáticos com HTTPS (Netlify, Cloudflare Pages, Vercel, GitHub Pages ou a sua). Os caminhos são relativos, então funciona também em subpasta. Com HTTPS o Livros pode ser instalado como aplicativo e abre sem internet depois da primeira visita.
 
 Nesse caso, troque o endereço em `og:image`, no `index.html`, pelo do seu site.
 
-Ao publicar uma alteração, mude o número em `const V = 'folha-3'` no `sw.js`: quem já usa recebe o aviso "Há uma versão nova".
+Ao publicar uma alteração, mude o número em `const V = 'livros-1'` no `sw.js`: quem já usa recebe o aviso "Há uma versão nova".
 
 ## Usar sem hospedar
 

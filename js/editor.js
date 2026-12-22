@@ -1,4 +1,4 @@
-/* Folha — editor: superfície de desenho, gestos, borracha, seleção, recorte, formas, régua, histórico e salvamento automático. */
+/* Livros — editor: superfície de desenho, gestos, borracha, seleção, recorte, formas, régua, histórico e salvamento automático. */
 (function () {
   const F = window.Folha, U = F.u, M = F.m, X = F.box, R = F.render, B = F.brush, T = F.tray, { el, $ } = F, { clamp } = U, PW = F.PW, PH = F.PH;
   const E = F.edit = { page: null, v: { s: 1, x: 0, y: 0 }, sel: null, fingers: false }, RAD = 68;

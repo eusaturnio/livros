@@ -1,4 +1,4 @@
-/* Folha — instrumentos de desenho.
+/* Livros — instrumentos de desenho.
    Cada instrumento é um módulo registrado em F.brush.add(id, def) e traz o próprio mecanismo; para criar um novo basta registrar outro.
 
    Há dois motores:

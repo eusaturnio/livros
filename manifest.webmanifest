@@ -1,5 +1,5 @@
 {
-  "name": "Folha: cadernos de desenho", "short_name": "Folha", "lang": "pt-BR", "id": "./", "start_url": "./", "scope": "./",
+  "name": "Livros: cadernos de desenho", "short_name": "Livros", "lang": "pt-BR", "id": "./", "start_url": "./", "scope": "./",
   "description": "Cadernos 3D que abrem e folheiam como de verdade, com lápis, cera, tinteiro, aquarela e tesoura.",
   "display": "standalone", "display_override": ["fullscreen", "standalone"], "orientation": "any", "background_color": "#f7f7fa", "theme_color": "#f7f7fa", "categories": ["graphics", "productivity"],
   "icons": [

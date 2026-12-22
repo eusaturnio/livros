@@ -1,4 +1,4 @@
-/* Folha — capas: arte original gerada por código. cover = { m: motivo, c: [fundo, a, b, c, d], s: cor da lombada, img?, label? } */
+/* Livros — capas: arte original gerada por código. cover = { m: motivo, c: [fundo, a, b, c, d], s: cor da lombada, img?, label? } */
 (function () {
   const F = window.Folha, U = F.u, C = F.col, W = 640, H = 960, TAU = Math.PI * 2;
   F.schemes = [

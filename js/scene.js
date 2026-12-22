@@ -1,4 +1,4 @@
-/* Folha — cena 3D (Three.js): cadernos, abertura, leque de folhas, virada com curvatura e aproximação até o editor.
+/* Livros — cena 3D (Three.js): cadernos, abertura, leque de folhas, virada com curvatura e aproximação até o editor.
    Geometria: caderno fechado = duas capas + lombada + miolo. Aberto = folhas independentes presas na lombada.
    A folha j tem na frente a metade direita da página j-1 e no verso a metade esquerda da página j. */
 (function () {

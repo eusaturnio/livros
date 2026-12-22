@@ -1,4 +1,4 @@
-/* Folha — bandeja de instrumentos, propriedades contextuais, cores e paletas. */
+/* Livros — bandeja de instrumentos, propriedades contextuais, cores e paletas. */
 (function () {
   const F = window.Folha, U = F.u, C = F.col, B = F.brush, { el, $, ico } = F, { clamp } = U;
   const T = F.tray = { tool: 'tinteiro', color: '#1f2a44', prev: '#d9553f', recents: [], pal: 0, set: {}, press: true };

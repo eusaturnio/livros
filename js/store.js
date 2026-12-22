@@ -1,4 +1,4 @@
-/* Folha — armazenamento local (IndexedDB), modelos de dados, exportação e importação. */
+/* Livros — armazenamento local (IndexedDB), modelos de dados, exportação e importação. */
 (function () {
   const F = window.Folha, U = F.u;
   const DB = F.db = {}; let db = null; const mem = {};
@@ -7,7 +7,7 @@
   DB.open = () => new Promise(ok => {
     let done = false; const fin = d => { if (!done) { done = true; db = d; ok(!!d); } };
     try {
-      const r = indexedDB.open('folha', 1);
+      const r = indexedDB.open('livros', 1);
       r.onupgradeneeded = () => { for (const s of STORES) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' }); };
       r.onsuccess = () => fin(r.result); r.onerror = () => fin(null); r.onblocked = () => fin(null);
       setTimeout(() => fin(null), 6000);
@@ -86,7 +86,7 @@
   const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
   const unb64 = s => { const [h, d] = s.split(','), bin = atob(d), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: /data:([^;]*)/.exec(h)[1] }); };
   F.exportBooks = async books => {
-    const out = { formato: 'folha', versao: 1, data: new Date().toISOString(), cadernos: [], paginas: [], miniaturas: {}, arquivos: {} };
+    const out = { formato: 'livros', versao: 1, data: new Date().toISOString(), cadernos: [], paginas: [], miniaturas: {}, arquivos: {} };
     const need = new Set();
     for (const b of books) {
       out.cadernos.push(b); if (b.cover.img) need.add(b.cover.img); if (b.paper.img) need.add(b.paper.img);
@@ -96,8 +96,8 @@
     return new Blob([JSON.stringify(out)], { type: 'application/json' });
   };
   F.importBooks = async file => {
-    let d; try { d = JSON.parse(await file.text()); } catch (e) { throw new Error('Este arquivo não é um projeto do Folha.'); }
-    if (d.formato !== 'folha' || !Array.isArray(d.cadernos) || !Array.isArray(d.paginas)) throw new Error('Este arquivo não é um projeto do Folha.');
+    let d; try { d = JSON.parse(await file.text()); } catch (e) { throw new Error('Este arquivo não é um projeto do Livros.'); }
+    if (!['livros', 'folha'].includes(d.formato) || !Array.isArray(d.cadernos) || !Array.isArray(d.paginas)) throw new Error('Este arquivo não é um projeto do Livros.');
     const map = {}, nid = o => map[o] ||= U.uid(), out = [];
     for (const [id, s] of Object.entries(d.arquivos || {})) await DB.put('blobs', { id: nid(id), blob: unb64(s) });
     for (const p of d.paginas) {
@@ -122,7 +122,7 @@
     const hx = 'FEFF' + [...title].map(c => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
     obj(1, () => w('<</Type/Catalog/Pages 2 0 R>>'));
     obj(2, () => w(`<</Type/Pages/Count ${n}/Kids[${Array.from({ length: n }, (_, i) => 4 + i * 3 + ' 0 R').join(' ')}]>>`));
-    obj(3, () => w(`<</Title<${hx}>/Producer(Folha)>>`));
+    obj(3, () => w(`<</Title<${hx}>/Producer(Livros)>>`));
     for (let i = 0; i < n; i++) {
       onStep && onStep(i); const c = await getCanvas(i), j = new Uint8Array(await (await F.toBlob(c, 'image/jpeg', .93)).arrayBuffer()), k = 4 + i * 3;
       obj(k, () => w(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</I ${k + 2} 0 R>>>>/Contents ${k + 1} 0 R>>`));

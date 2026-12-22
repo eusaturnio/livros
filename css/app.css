@@ -1,4 +1,4 @@
-/* Folha — sistema visual no espírito do iOS: fundo claro ou escuro, controles de vidro e uma cor de destaque vinda da capa. */
+/* Livros — sistema visual no espírito do iOS: fundo claro ou escuro, controles de vidro e uma cor de destaque vinda da capa. */
 @font-face{font-family:Grotesk;src:url(../vendor/grotesk.woff2) format("woff2");font-weight:400 900;font-display:swap}
 @font-face{font-family:Inter;src:url(../vendor/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--f:Inter,system-ui,sans-serif;--tint:#4b3f8f;--ont:#fff;--ink:#111114;--dim:#5f5f69;--faint:#3c3c4338;--fill:#7878801f;--fill2:#7878802e;--card:#fff;--sheet:#f3f3f8;--gl:#ffffff9c;--ge:#ffffffd9;--gs:0 10px 34px #1c1c3322,0 1px 3px #1c1c3314;--pop:#fbfbfde8;--red:#d70015;--bg1:#fdfdfe;--bg2:#ececf2;--ease:cubic-bezier(.22,.8,.3,1)}

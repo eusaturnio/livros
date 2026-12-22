@@ -1,4 +1,4 @@
-/* Folha — utilidades compartilhadas: matemática, cor, ruído, DOM, animação. */
+/* Livros — utilidades compartilhadas: matemática, cor, ruído, DOM, animação. */
 (function () {
   const F = window.Folha = {};
   F.PW = 1600; F.PH = 1200;                       // tamanho lógico de uma página (folha dupla 4:3)

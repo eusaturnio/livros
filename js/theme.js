@@ -1,4 +1,4 @@
-/* Folha — aparência: clara, escura ou automática, e a cor de destaque que acompanha a capa do caderno em foco. */
+/* Livros — aparência: clara, escura ou automática, e a cor de destaque que acompanha a capa do caderno em foco. */
 (function () {
   const F = window.Folha, C = F.col, root = document.documentElement, H = F.theme = { pref: 'auto', dark: false }; let book = null;
   const mq = matchMedia('(prefers-color-scheme: dark)');

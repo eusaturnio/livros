@@ -1,4 +1,4 @@
-/* Folha — camada web: endereço de cada caderno e página, botão Voltar, instalação, uso sem internet e proteção entre abas. */
+/* Livros — camada web: endereço de cada caderno e página, botão Voltar, instalação, uso sem internet e proteção entre abas. */
 (function () {
   const F = window.Folha, A = F.app, L = F.lib, S = F.scene, inClaude = !!(window.claude && window.claude.use), W = F.web = {};
   const http = /^https?:$/.test(location.protocol);
@@ -11,7 +11,7 @@
   W.track = () => {                                                  // chamado a cada mudança de estado estável
     if (going || inClaude || !F.ready) return; const h = now(); if (h === last) return; const d = depth(h) - depth(last), url = h || location.pathname + location.search;
     try { if (d > 0) { if (d === 2) history.pushState({ d: 1 }, '', h.replace(/-\d+$/, '')); history.pushState({ d: depth(h) }, '', url); } else if (d < 0) { skip = true; history.go(d); setTimeout(() => { skip = false; }, 600); } else history.replaceState({ d: depth(h) }, '', url); } catch (e) { } last = h;
-    const b = A.book; document.title = b ? b.title + ' · Folha' : 'Folha: cadernos de desenho';
+    const b = A.book; document.title = b ? b.title + ' · Livros' : 'Livros: cadernos de desenho';
   };
   const settle = async () => { for (let i = 0; i < 160 && !['library', 'book', 'grid', 'edit'].includes(F.mode); i++) await F.wait(50); await F.wait(90); };
   W.goto = async h => {
@@ -24,16 +24,16 @@
   if (!inClaude) addEventListener('popstate', () => { if (skip) { skip = false; return; } document.querySelector('#search')?.remove(); L.closeSheet(); L.closeCtx?.(); F.tray.closeSheet(); F.tray.closePop(); W.goto(location.hash); });
 
   /* ---------- duas abas gravando a mesma biblioteca ---------- */
-  const guard = () => { if (!navigator.locks) return; navigator.locks.request('folha-biblioteca', { ifAvailable: true }, k => { if (k) return new Promise(() => { }); if (inClaude) return F.toast('O Folha está aberto em outra janela. Desenhe em uma de cada vez.'); const box = F.el('div', { id: 'dup', role: 'alertdialog', 'aria-label': 'Folha aberto em outra aba' }, F.el('div', null, F.el('h2', null, 'O Folha já está aberto em outra aba'), F.el('p', null, 'Desenhar nas duas ao mesmo tempo pode sobrescrever páginas. Feche a outra aba e continue por aqui.'), F.el('button', { type: 'button', class: 'big', onclick: () => location.reload() }, 'Já fechei, continuar'), F.el('button', { type: 'button', class: 'lk', onclick: () => box.remove() }, 'Só consultar'))); document.body.append(box); }).catch(() => { }); };
+  const guard = () => { if (!navigator.locks) return; navigator.locks.request('livros-biblioteca', { ifAvailable: true }, k => { if (k) return new Promise(() => { }); if (inClaude) return F.toast('O Livros está aberto em outra janela. Desenhe em uma de cada vez.'); const box = F.el('div', { id: 'dup', role: 'alertdialog', 'aria-label': 'Livros aberto em outra aba' }, F.el('div', null, F.el('h2', null, 'O Livros já está aberto em outra aba'), F.el('p', null, 'Desenhar nas duas ao mesmo tempo pode sobrescrever páginas. Feche a outra aba e continue por aqui.'), F.el('button', { type: 'button', class: 'big', onclick: () => location.reload() }, 'Já fechei, continuar'), F.el('button', { type: 'button', class: 'lk', onclick: () => box.remove() }, 'Só consultar'))); document.body.append(box); }).catch(() => { }); };
 
   /* ---------- instalar, tela cheia e uso sem internet ---------- */
-  let ask = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; }); addEventListener('appinstalled', () => { ask = null; F.toast('Folha instalado. Abra pelo ícone, mesmo sem internet.'); });
+  let ask = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; }); addEventListener('appinstalled', () => { ask = null; F.toast('Livros instalado. Abra pelo ícone, mesmo sem internet.'); });
   const alone = () => matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches || navigator.standalone, ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   W.canInstall = () => !inClaude && http && !alone() && (!!ask || ios); W.install = async () => { if (ask) { const a = ask; ask = null; a.prompt(); await a.userChoice.catch(() => { }); } else F.toast('No Safari: toque em Compartilhar e depois em Adicionar à Tela de Início.'); };
   W.canFull = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && !alone(); W.full = () => { const d = document, r = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else Promise.resolve((r.requestFullscreen || r.webkitRequestFullscreen).call(r)).catch(() => F.toast('A tela cheia não está disponível aqui.')); };
   const worker = () => {
     if (inClaude || !http || !('serviceWorker' in navigator)) return; const had = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').then(r => { const wait = w => F.toast('Há uma versão nova do Folha.', 'Atualizar', async () => { await F.edit.save(); w.postMessage('agora'); }); if (r.waiting && had) wait(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && had) wait(w); }); }); }).catch(() => { });
+    navigator.serviceWorker.register('sw.js').then(r => { const wait = w => F.toast('Há uma versão nova do Livros.', 'Atualizar', async () => { await F.edit.save(); w.postMessage('agora'); }); if (r.waiting && had) wait(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && had) wait(w); }); }); }).catch(() => { });
     let re = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !re) { re = true; location.reload(); } });
   };
   /* após o início: retoma o endereço pedido */

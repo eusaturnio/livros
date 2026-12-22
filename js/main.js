@@ -1,4 +1,4 @@
-/* Folha — aplicação: estados (biblioteca → caderno → página), transições contínuas, navegação e atalhos. */
+/* Livros — aplicação: estados (biblioteca → caderno → página), transições contínuas, navegação e atalhos. */
 (function () {
   const F = window.Folha, U = F.u, S = F.scene, L = F.lib, E = F.edit, T = F.tray, R = F.render, { el, $, btn } = F, { clamp } = U, DB = F.db;
   const A = F.app = { book: null }, pages = new Map(); let gl, busy = false; F.mode = 'busy';

@@ -1,4 +1,4 @@
-/* Folha — cadernos de exemplo do primeiro acesso, desenhados com os próprios instrumentos (tudo editável). */
+/* Livros — cadernos de exemplo do primeiro acesso, desenhados com os próprios instrumentos (tudo editável). */
 (function () {
   const F = window.Folha, U = F.u, M = F.m, B = F.brush, R = F.render, TAU = Math.PI * 2;
   let rnd = U.rng(77); const r = (a, b) => a + rnd() * (b - a);
@@ -17,7 +17,7 @@
   /* ---------- páginas ---------- */
   const ola = () => { const p = new Pg('desenho'); p.name = 'Bem-vindo';
     p.s('aquarela', ['#58b3ad', '#7fb3c4', '#e9b44c', '#e0705f'], 210, [wave(260, 640, 400, 40, 1), wave(520, 900, 470, 34, .8), wave(840, 1130, 420, 40, .8), wave(1060, 1330, 500, 30, .8)], { int: .42, p: .7 });
-    p.txt(390, 330, 'FOLHA', 210, 'caligrafia', '#1f2a44', 30, { p: .7 }); p.s('pincel', '#d9553f', 30, wave(420, 1180, 650, 10, 1.4), { p: t => .25 + .6 * Math.sin(t * 3), int: .9 }); p.txt(470, 760, 'um caderno para cada ideia', 34, 'tinteiro', '#1f2a44', 5);
+    p.txt(350, 330, 'LIVROS', 210, 'caligrafia', '#1f2a44', 30, { p: .7 }); p.s('pincel', '#d9553f', 30, wave(420, 1180, 650, 10, 1.4), { p: t => .25 + .6 * Math.sin(t * 3), int: .9 }); p.txt(470, 760, 'um caderno para cada ideia', 34, 'tinteiro', '#1f2a44', 5);
     p.s('grafite', '#3b3b41', 5, line(560, 930, 1030, 930, 4)); p.txt(560, 880, 'vire a folha', 30, 'grafite', '#3b3b41', 6); p.s('grafite', '#3b3b41', 5, [line(1030, 930, 1000, 908, 1, 4), line(1030, 930, 1000, 952, 1, 4)]); return p; };
   const amostras = () => { const p = new Pg('branco'); p.name = 'Amostras dos instrumentos'; const C = ['#3b3b41', '#d9553f', '#e58a2f', '#23419a', '#1d1c22', '#1f2a44', '#26222c', '#4f9d9a', '#f6e73c', '#2b2730', '#4a90a4', '#c9503c'], N = ['grafite', 'lápis de cor', 'cera', 'esfero', 'ponta fina', 'tinteiro', 'caligrafia', 'marcador', 'marca-texto', 'pincel', 'aquarela', 'pintura'];
     B.order.forEach((id, i) => { const x = 110 + (i % 3) * 490, y = 110 + (i / 3 | 0) * 265, d = B.all[id], z = d.tam[2], big = z > 20; p.txt(x, y, N[i], 21, 'fina', '#5d5d66', 2.4); p.s(id, C[i], z, wave(x + 14, x + 220, y + 110, 30, 1), { p: t => .25 + .6 * Math.abs(Math.sin(t * 5)) }); p.s(id, C[i], z, hatch(x + 256, y + 66, 130, 86, big ? 4 : 10), { p: t => .35 + .4 * t }); }); return p; };

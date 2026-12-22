@@ -1,4 +1,4 @@
-/* Folha — papéis e modelos de página. Cada papel é desenhado por função, em unidades da página, nítido em qualquer zoom.
+/* Livros — papéis e modelos de página. Cada papel é desenhado por função, em unidades da página, nítido em qualquer zoom.
    paper = { t: modelo, c?: cor do papel, l?: cor da linha, g?: espaçamento, img?: id de imagem (modelo capturado) } */
 (function () {
   const F = window.Folha, W = F.PW, H = F.PH, U = F.u;

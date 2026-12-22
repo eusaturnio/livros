@@ -1,4 +1,4 @@
-/* Folha — composição da página. A página é uma lista de itens vivos (traço, preenchimento, forma, imagem, mistura);
+/* Livros — composição da página. A página é uma lista de itens vivos (traço, preenchimento, forma, imagem, mistura);
    nada é achatado. Borracha e recorte ficam guardados em cada item, em coordenadas do próprio item, e acompanham seus movimentos. */
 (function () {
   const F = window.Folha, U = F.u, M = F.m, X = F.box, B = F.brush, { clamp } = U, TAU = Math.PI * 2;
