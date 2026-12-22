@@ -35,6 +35,10 @@
   R.strip = (g, x, y, w, h, c, p) => { g.save(); g.translate(x, y); tape(g, { w, h, c, p }); g.restore(); };
   /* bilhete adesivo com letra de mão; o tamanho da letra se ajusta ao texto */
   R.noteLines = (g, s, w, h) => { let z = 46, L; const wrap = () => { g.font = `600 ${z}px Caveat, cursive`; L = []; for (const p of s.split('\n')) { let l = ''; for (const q of p.split(' ')) { const t = l ? l + ' ' + q : q; if (g.measureText(t).width > w && l) { L.push(l); l = q; } else l = t; } L.push(l); } return L.length * z * .98 > h || L.some(l => g.measureText(l).width > w); }; while (wrap() && z > 17) z -= 2; return [L, z]; };
+  /* texto colado: sem papel (ou com um fundo claro), letra do livro; a altura acompanha o texto */
+  const tf = z => `400 ${z}px Literata, serif`; R.textLines = (g, s, w, z) => { g.font = tf(z); const L = []; for (const p of s.split('\n')) { let l = ''; for (let q of p.split(/[ \t]+/)) { let t = l ? l + ' ' + q : q; if (g.measureText(t).width > w && l) { L.push(l); t = q; } while (g.measureText(t).width > w && t.length > 1) { let k = t.length - 1; while (k > 1 && g.measureText(t.slice(0, k)).width > w) k--; L.push(t.slice(0, k)); t = t.slice(k); } l = t; } L.push(l); } return L; };
+  R.fitText = (s, w) => { const g = F.cv(1, 1).getContext('2d'); let z = 28, n; const P = 14; do n = R.textLines(g, s, w - 2 * P, z).length; while (n * z * 1.38 + 2 * P > 1080 && --z > 11); if (n === 1) { g.font = tf(z); w = Math.min(w, Math.ceil(g.measureText(s).width) + 2 * P + 2); } return { z, w, h: Math.ceil(n * z * 1.38 + 2 * P) }; };
+  function plain(g, { w, h, c, s, z, fd }) { g.save(); if (fd) { g.fillStyle = '#fffdf7'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, w, h, 10) : g.rect(0, 0, w, h); g.fill(); g.strokeStyle = 'rgba(0,0,0,.14)'; g.lineWidth = 1.5; g.stroke(); } const L = R.textLines(g, s, w - 28, z); g.fillStyle = c; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; L.forEach((l, i) => g.fillText(l, 14, 14 + z * (1.02 + i * 1.38))); g.restore(); }
   function note(g, { w, h, c, s }) { const m = 12; g.save(); g.shadowColor = 'rgba(30,20,10,.32)'; g.shadowBlur = 11 * Math.hypot(g.getTransform().a, g.getTransform().b); g.shadowOffsetY = 4 * Math.hypot(g.getTransform().a, g.getTransform().b); g.fillStyle = c; g.fillRect(m, m, w - 2 * m, h - 2 * m); g.shadowColor = 'transparent'; g.fillStyle = 'rgba(0,0,0,.045)'; g.fillRect(m, m, w - 2 * m, 30); if (s) { const [L, z] = R.noteLines(g, s, w - 2 * m - 36, h - 2 * m - 50); g.fillStyle = '#2f2a22'; g.textBaseline = 'alphabetic'; L.forEach((l, i) => g.fillText(l, m + 18, m + 34 + z * (.72 + i * .98))); } g.restore(); }
   function paint(it, g, win) {
     if (it.t === 'stroke') return B.render(it, g, win);
@@ -48,7 +52,7 @@
       else { g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); if (it.k !== 'line') g.closePath(); }
       if (it.fill) { g.fillStyle = it.fill; g.fill(); } if (it.w > 0) g.stroke();
       if (it.heads && p) { const n = p.length; headAt(g, p[n - 2], p[n - 1], Math.atan2(p[n - 1] - p[n - 3], p[n - 2] - p[n - 4]), it.w); if (it.heads > 1) headAt(g, p[0], p[1], Math.atan2(p[1] - p[3], p[0] - p[2]), it.w); }
-    } else if (it.t === 'fita') tape(g, it); else if (it.t === 'nota') note(g, it);
+    } else if (it.t === 'fita') tape(g, it); else if (it.t === 'nota') (it.n ? plain : note)(g, it);
     else if (it.t === 'img') { const b = F.bitmapNow(it.blob); if (!b) return; g.imageSmoothingQuality = 'high'; const c = it.crop; if (c) { const k = b.width / it.w, q = b.height / it.h; g.drawImage(b, c.x * k, c.y * q, c.w * k, c.h * q, c.x, c.y, c.w, c.h); } else g.drawImage(b, 0, 0, it.w, it.h); }
   }
 
