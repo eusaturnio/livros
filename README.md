@@ -25,7 +25,7 @@ O aplicativo funciona sem internet depois da primeira visita. As consultas exter
 
 O GitHub Pages publica a branch `main` em https://eusaturnio.github.io/livros/: cada envio atualiza o site. Qualquer outra hospedagem de arquivos estáticos com HTTPS serve.
 
-Ao publicar uma alteração, mude o número em `const V = 'livros-10'` no `sw.js`: quem já usa recebe o aviso de versão nova.
+Ao publicar uma alteração, mude o número em `const V = 'livros-11'` no `sw.js`: quem já usa recebe o aviso de versão nova.
 
 Para testar no computador, sirva a pasta (`python3 -m http.server`) e abra `http://localhost:8000`. Abrir o `index.html` com dois cliques não basta para PDF e Kindle.
 

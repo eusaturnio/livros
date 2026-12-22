@@ -83,7 +83,14 @@
   S.focus = i => { S.target = clamp(i, 0, S.books.length - 1); if (S.view === 'table') { const { cols, rh } = tableDims(); S.rowYT = clamp((i / cols | 0) * rh - rh * .4, 0, tableMax()); } S.dirty = true; };
 
   /* ---------- organizações da biblioteca ---------- */
-  const viewH = () => { const a = W / H; return Math.max(S.view === 'table' ? 8.2 : 7.1, (S.view === 'table' ? 5.2 : 3.9) / a); };
+  const viewH = () => { const a = W / H; if (S.view === 'row' && rowVH) return rowVH; return Math.max(S.view === 'table' ? 8.2 : 7.1, (S.view === 'table' ? 5.2 : 3.9) / a); };
+  /* fileira: o livro da frente ocupa o espaço que sobra entre o topo e a legenda, qualquer que seja o tamanho da tela.
+     Recebe em pixels o topo livre, a base livre (barra de ícones) e a altura da legenda; devolve onde o livro termina */
+  let rowVH = 0, rowCY = -.24; const ZF = 2.1, base = () => Math.max(7.1, 3.9 / (W / H));
+  S.fit = (top, bot, cap, gap = 16) => {
+    const ar = Math.max(.9, ...S.books.map(ratio)), full = BH * .95 * ar, zt = ZF * 2 * TAN, h = clamp(Math.min(full / (base() - zt) * H, bot - top - cap - gap), 90, H), V = full * H / h, y0 = top + Math.max(0, (bot - top - cap - gap - h) / 2), mid = y0 + h / 2, yb = -.08 - BH * .95 / 2 + full / 2;
+    const vh = V + zt, cy = yb - (H / 2 - mid) * V / H; if (Math.abs(vh - rowVH) + Math.abs(cy - rowCY) > .001) { rowVH = vh; rowCY = cy; S.dirty = true; } return y0 + h;
+  };
   const viewW = () => viewH() * W / H;
   function tableDims() { const vw = viewW() * .9, cols = Math.max(2, Math.min(7, Math.floor(vw / 2.55))); return { cols, cw: vw / cols, rh: 3.55 }; }
   const tableMax = () => { const { cols, rh } = tableDims(); return Math.max(0, Math.ceil(S.books.length / cols) * rh - viewH() + 2.2); };
@@ -161,7 +168,7 @@
   /* ---------- câmera ---------- */
   const bookVH = () => Math.max(6.5, 5.15 / (W / H)), BOOKY = .12;
   function pose() {
-    wallMat.opacity = shade * (1 - S.flat); const e = S.lift; let vh = lerp(viewH(), bookVH(), e), cx = 0, cy = S.view === 'table' && !S.lift ? 0 : -.24;
+    wallMat.opacity = shade * (1 - S.flat); const e = S.lift; let vh = lerp(viewH(), bookVH(), e), cx = 0, cy = S.view === 'table' && !S.lift ? 0 : S.view === 'row' ? lerp(rowCY, -.24, e) : -.24;
     let D = vh / (2 * TAN); if (S.flat > 0 && S.rect) { const r = S.rect, wpp = PH / r.h, Df = wpp * H / (2 * TAN), k = S.flat; const X = -(r.x + r.w / 2 - W / 2) * wpp, Y = (r.y + r.h / 2 - H / 2) * wpp + BOOKY; D = Math.exp(lerp(Math.log(D), Math.log(Df), k)); cx = lerp(0, X, k); cy = lerp(0, Y, k); }
     cam.position.set(cx, cy, D); cam.updateMatrixWorld();
   }
