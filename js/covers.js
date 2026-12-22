@@ -1,4 +1,4 @@
-/* Livros — capas: arte original gerada por código. cover = { m: motivo, c: [fundo, a, b, c, d], s: cor da lombada, img?, label? } */
+/* Livros — capas. cover = { img, r: altura/largura, s: cor da lombada, c: cores principais }. Livros sem capa ganham uma arte gerada por código. */
 (function () {
   const F = window.Folha, U = F.u, C = F.col, W = 640, H = 960, TAU = Math.PI * 2;
   F.schemes = [
@@ -47,22 +47,32 @@
     peixes: ['Cardume', (x, c, r) => { for (let j = 0; j < 9; j++) for (let i = 0; i < 4; i++) { x.save(); x.translate(i * 180 + (j % 2) * 90, 60 + j * 108); if (j % 2) x.scale(-1, 1); x.rotate((r() - .5) * .22); x.fillStyle = c[1 + (i + j * 2) % 4]; x.beginPath(); x.moveTo(-58, 0); x.quadraticCurveTo(0, -46, 54, 0); x.quadraticCurveTo(0, 46, -58, 0); x.fill(); x.beginPath(); x.moveTo(-46, 0); x.lineTo(-84, -26); x.lineTo(-74, 0); x.lineTo(-84, 26); x.fill(); x.fillStyle = c[0]; x.beginPath(); x.arc(30, -6, 5.500, 0, TAU); x.fill(); x.strokeStyle = c[0]; x.lineWidth = 3; x.beginPath(); x.arc(-4, 0, 22, -.9, .9); x.stroke(); x.restore(); } }]
   };
 
-  let weave; const linen = () => { if (weave) return weave; const c = F.cv(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256), r = U.rng(3); for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const o = (j * 256 + i) * 4, v = ((i >> 1) + (j >> 1)) % 2 ? 1 : -1, n = v * .6 + (r() - .5) * 1.6; d.data[o] = d.data[o + 1] = d.data[o + 2] = n > 0 ? 255 : 0; d.data[o + 3] = Math.abs(n) * 13; } x.putImageData(d, 0, 0); return weave = c; };
-  const SP = 92;                                                    // largura da fita da lombada, em px da textura
-  F.drawCover = (cover, title) => {
-    const c = F.cv(W, H), x = c.getContext('2d'), k = cover.c; x.fillStyle = k[0]; x.fillRect(0, 0, W, H);
-    x.save(); x.beginPath(); x.rect(SP, 0, W, H); x.clip(); const im = cover.img && F.bitmapNow(cover.img);
-    if (im) { const s = Math.max((W - SP) / im.width, H / im.height); x.drawImage(im, SP + (W - SP - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s); }
-    else { x.translate(SP * .5, 0); (M[cover.m] || M.liso)[1](x, k, U.rng(7)); } x.restore();
-    if (cover.label) { x.fillStyle = 'rgba(0,0,0,.16)'; x.beginPath(); x.roundRect(SP + 86, 186, W - SP - 166, 170, 10); x.fill(); x.fillStyle = '#f6f0e3'; x.beginPath(); x.roundRect(SP + 84, 180, W - SP - 166, 170, 10); x.fill(); x.strokeStyle = 'rgba(60,40,40,.28)'; x.lineWidth = 2; x.beginPath(); x.roundRect(SP + 96, 192, W - SP - 190, 146, 5); x.stroke(); let z = 46; x.fillStyle = '#332c38'; x.textAlign = 'center'; x.textBaseline = 'middle'; do x.font = `700 ${z}px Grotesk, system-ui, sans-serif`; while (x.measureText(title).width > W - SP - 220 && --z > 16); x.fillText(title, SP + (W - SP) / 2 + 1, 266); }
-    x.fillStyle = cover.s; x.fillRect(0, 0, SP, H); x.fillStyle = x.createPattern(linen(), 'repeat'); x.fillRect(0, 0, W, H);
-    const g = x.createLinearGradient(0, 0, SP + 30, 0); g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(.32, 'rgba(0,0,0,0)'); g.addColorStop(.42, 'rgba(0,0,0,.26)'); g.addColorStop(.5, 'rgba(255,255,255,.1)'); g.addColorStop(.6, 'rgba(0,0,0,0)'); g.addColorStop(.75, 'rgba(0,0,0,.0)'); g.addColorStop(.762, 'rgba(0,0,0,.24)'); g.addColorStop(.85, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, SP + 30, H);
-    const e = x.createLinearGradient(W - 26, 0, W, 0); e.addColorStop(0, 'rgba(255,255,255,0)'); e.addColorStop(.7, 'rgba(255,255,255,.12)'); e.addColorStop(1, 'rgba(0,0,0,.12)'); x.fillStyle = e; x.fillRect(W - 26, 0, 26, H); return c;
+  /* ---------- acabamento medido em livros reais: a capa ocupa a frente inteira, com um vinco discreto junto à lombada ---------- */
+  F.CW = W;
+  const crease = (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w * .07, 0), k = (p, v) => g.addColorStop(p / 7, v < 0 ? `rgba(0,0,0,${-v})` : `rgba(255,255,255,${v})`);
+    k(0, -.26); k(.7, -.16); k(1.15, 0); k(1.16, 0); k(1.7, .2); k(2.3, .12); k(2.8, 0); k(2.81, 0); k(3.8, -.2); k(4.5, -.1); k(4.8, 0); k(4.81, 0); k(5.3, .16); k(6, .05); k(7, 0); x.fillStyle = g; x.fillRect(0, 0, w * .07, h); const e = w / 640;
+    x.fillStyle = 'rgba(255,255,255,.2)'; x.fillRect(0, 0, w, 3 * e); x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(w - 2 * e, 0, 2 * e, h);
   };
-  F.drawSpine = (cover, title) => {
-    const c = F.cv(128, 960), x = c.getContext('2d'); x.fillStyle = cover.s; x.fillRect(0, 0, 128, 960); x.fillStyle = x.createPattern(linen(), 'repeat'); x.fillRect(0, 0, 128, 960);
-    x.fillStyle = C.a(cover.c[1], .9); for (const y of [58, 72, 884, 898]) x.fillRect(0, y, 128, 5);
-    x.save(); x.translate(64, 110); x.rotate(Math.PI / 2); let z = 52; x.textBaseline = 'middle'; x.fillStyle = C.lum(cover.s) > .55 ? '#2b2530' : '#fbf5ea'; do x.font = `700 ${z}px Grotesk, system-ui, sans-serif`; while (x.measureText(title).width > 740 && --z > 18); x.fillText(title, 0, 2); x.restore(); return c;
+  F.coverH = c => Math.round(W * U.clamp(c.r || 1.5, 1.05, 1.65));
+  F.drawCover = (cover, w = W) => { const h = Math.round(w * F.coverH(cover) / W), c = F.cv(w, h), x = c.getContext('2d'), im = F.bitmapNow(cover.img); x.fillStyle = cover.c[0]; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; if (im) { const s = Math.max(w / im.width, h / im.height); x.drawImage(im, (w - im.width * s) / 2, (h - im.height * s) / 2, im.width * s, im.height * s); } crease(x, w, h); return c; };
+  F.drawSpine = (cover, title, author) => {
+    const c = F.cv(128, 960), x = c.getContext('2d'); x.fillStyle = cover.s; x.fillRect(0, 0, 128, 960); x.save(); x.translate(64, 60); x.rotate(Math.PI / 2); x.textBaseline = 'middle'; x.fillStyle = C.lum(cover.s) > .55 ? '#2b2530' : '#fbf5ea'; let z = 50; do x.font = `700 ${z}px Inter, system-ui, sans-serif`; while (x.measureText(title).width > 560 && --z > 20); x.fillText(title, 0, 2, 600); x.font = '500 30px Inter, system-ui, sans-serif'; x.textAlign = 'right'; x.globalAlpha = .85; const a = (author || '').split(',')[0]; if (a) x.fillText(a, 845, 2, 230); x.restore(); return c;
   };
-  F.randomCover = () => { const k = Object.keys(M).slice(1), s = F.schemes[Math.random() * F.schemes.length | 0]; return { m: k[Math.random() * k.length | 0], c: [...s], s: s[2] }; };
+  /* cores da capa: a da borda esquerda vira a lombada; as mais presentes e vivas dão o destaque da interface */
+  F.coverColors = im => {
+    const w = 24, h = 36, c = F.cv(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, e = [0, 0, 0], M = new Map(); for (let j = 0; j < h; j++) for (let i = 0; i < 2; i++) { const o = (j * w + i) * 4; for (let k = 0; k < 3; k++) e[k] += d[o + k] / (h * 2); }
+    for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 5) << 10 | (d[i + 1] >> 5) << 5 | d[i + 2] >> 5, m = M.get(k) || [0, 0, 0, 0]; m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; m[3]++; M.set(k, m); }
+    const l = [...M.values()].map(m => ({ c: C.hex(m[0] / m[3], m[1] / m[3], m[2] / m[3]), n: m[3] })).map(q => ({ ...q, v: q.n * (.25 + C.hsv(q.c)[1]) })).sort((a, b) => b.v - a.v).slice(0, 5).map(q => q.c), s = C.hex(...e); while (l.length < 5) l.push(s); return { s, c: [s, ...l.slice(0, 4)] };
+  };
+  /* capa criada para arquivos que não trazem uma */
+  F.makeCover = async (title, author, seed = 0) => {
+    const ks = Object.keys(M).slice(1), k = ks[seed % ks.length], sc = F.schemes[(seed >>> 4) % F.schemes.length], c = F.cv(W * 1.5, H * 1.5), x = c.getContext('2d'); await F.fonts(); x.scale(1.5, 1.5); x.fillStyle = sc[0]; x.fillRect(0, 0, W, H); x.save(); (M[k] || M.liso)[1](x, sc, U.rng(seed + 7)); x.restore();
+    const wrap = (t, f, mw) => { x.font = f; const o = []; let l = ''; for (const q of t.split(/\s+/)) { const n = l ? l + ' ' + q : q; if (x.measureText(n).width > mw && l) { o.push(l); l = q; } else l = n; } if (l) o.push(l); return o; }; let z = 62, L; do L = wrap(title, `700 ${z}px Literata`, 440); while ((L.length > 4 || L.some(l => x.measureText(l).width > 450)) && --z > 26); const bh = L.length * z * 1.14 + (author ? 92 : 54), y0 = 560 - bh / 2;
+    x.fillStyle = '#f7f1e4'; x.fillRect(66, y0, W - 132, bh); x.strokeStyle = C.mix(sc[0], '#2b2530', .35); x.lineWidth = 2; x.strokeRect(78, y0 + 12, W - 156, bh - 24); x.fillStyle = '#2b2530'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; L.forEach((l, i) => x.fillText(l, W / 2, y0 + 27 + z * (.86 + i * 1.14))); if (author) { x.font = '500 25px Inter, sans-serif'; x.fillStyle = '#5d5560'; x.fillText(author, W / 2, y0 + bh - 34, 440); }
+    return F.toBlob(c, 'image/jpeg', .92);
+  };
+  /* capa pronta para as telas em HTML */
+  const urls = new Map(); F.coverURL = b => { const k = b.cover.img; if (urls.has(k)) return urls.get(k); const p = (async () => { await F.bitmap(k); return URL.createObjectURL(await F.toBlob(F.drawCover(b.cover, 480), 'image/jpeg', .88)); })(); urls.set(k, p); p.then(u => urls.set(k, u)); return p; };
+  F.coverEl = (b, w, alt) => { const e = F.el('img', { class: 'capa', alt: alt ? 'Capa de ' + b.title : '', width: String(w), height: String(Math.round(w * F.coverH(b.cover) / W)), style: `aspect-ratio:${W}/${F.coverH(b.cover)};background:${b.cover.c[0]}`, draggable: 'false' }), u = F.coverURL(b); typeof u === 'string' ? e.src = u : u.then(v => { e.src = v; }).catch(() => { }); return e; };
 })();

@@ -1,0 +1,108 @@
+/* Livros — o livro por dentro: texto, diagramação das páginas, desenho do papel e correspondência entre página e posição.
+   Uma "página" da cena 3D é uma folha dupla de 1600×1200: a dupla 0 tem só a página 1, à direita; a dupla i tem as páginas 2i e 2i+1.
+   A posição de leitura é um número de caracteres desde o começo do livro (em PDF e quadrinhos, o número da página). */
+(function () {
+  const F = window.Folha, U = F.u, DB = F.db, B = F.book = {}, HW = 800, HH = 1200, { clamp } = U;
+  let fr; F.fonts = () => fr ||= Promise.all(['400 20px Literata', 'italic 400 20px Literata', '700 20px Literata', '500 20px Inter', '600 20px Caveat', '400 20px Lora', '400 20px Atkinson'].map(f => document.fonts.load(f, 'aãé').catch(() => { }))).then(() => { });
+  const LETRA = { Literata: 'Literata', Lora: 'Lora', Inter: 'Inter', Atkinson: 'Atkinson' };
+  B.sizes = [['Menor', 24], ['Normal', 28], ['Maior', 34], ['Bem grande', 40]];
+  B.newLay = () => ({ f: 'Literata', s: innerWidth < 700 ? 38 : 28 });
+
+  /* ---------- texto em memória (os dois últimos livros) ---------- */
+  const docs = new Map(); B.doc = async id => { if (docs.has(id)) return docs.get(id); const p = DB.get('docs', id).then(d => { if (d?.blocks) index(d); return d || { id, blocks: [], toc: [], len: 0 }; }); docs.set(id, p); while (docs.size > 2) docs.delete(docs.keys().next().value); const d = await p; docs.set(id, d); return d; };
+  B.docNow = id => { const d = docs.get(id); return d && !d.then ? d : null; }; B.forget = id => { docs.delete(id); for (const k of [...lays.keys()]) if (k.startsWith(id + '|')) lays.delete(k); };
+  const index = B.index = d => { let o = 0; for (const b of d.blocks) { b.o = o; o += b.s.length + 1; } d.len = o; return d; };
+  const at = B.blockAt = (d, pos) => { let a = 0, b = d.blocks.length - 1; while (a < b) { const m = (a + b + 1) >> 1; d.blocks[m].o <= pos ? a = m : b = m - 1; } return a; };
+  B.text = (d, a, b) => { let s = ''; for (let i = at(d, a); i < d.blocks.length && d.blocks[i].o < b; i++) { const q = d.blocks[i]; s += (s ? ' ' : '') + q.s.slice(Math.max(0, a - q.o), b - q.o); } return s.trim(); };
+
+  /* ---------- medidas ---------- */
+  const mc = F.cv(1, 1).getContext('2d'), wc = new Map(); const width = (f, w) => { let m = wc.get(f); if (!m) wc.set(f, m = new Map()); let v = m.get(w); if (v === undefined) { if (mc.font !== f) mc.font = f; v = mc.measureText(w).width; m.set(w, v); } return v; };
+  const font = (l, st, k = 1) => `${st & 1 ? 'italic ' : ''}${st & 2 ? 700 : 400} ${l.s * k}px ${LETRA[l.f] || 'Literata'}, Georgia, serif`;
+  /* divisão silábica simples do português e do espanhol, para o texto justificado não abrir buracos */
+  const vog = c => /[aeiouáéíóúâêôãõàü]/i.test(c || ''), let_ = c => /[a-zà-ÿ]/i.test(c || '');
+  const hyph = w => { const o = []; if (w.length < 6 || /[-\d@/]/.test(w)) return o; for (let i = 2; i < w.length - 2; i++) { if (vog(w[i]) || !let_(w[i]) || !vog(w[i + 1]) || !let_(w[i - 1])) continue; const par = !vog(w[i - 1]) && (/^[lnc]h$/i.test(w[i - 1] + w[i]) || /^[bcdfgptv][rl]$/i.test(w[i - 1] + w[i])), k = par ? i - 1 : i; if (k < 2 || par && !vog(w[k - 1]) && !let_(w[k - 1])) continue; if (/[a-zà-ÿ]{3}/i.test(w.slice(k, k + 3)) && vog(w.slice(0, k).match(/[aeiouáéíóúâêôãõàü]/i)?.[0])) o.push(k); } return o; };
+
+  /* ---------- diagramação: devolve uma página a partir da posição `pos` ---------- */
+  function one(d, l, pos, rich) {
+    const small = l.s >= 34, MX = small ? 72 : 96, TOP = small ? 118 : 146, BOT = small ? 1094 : 1080, LH = Math.round(l.s * 1.46), it = []; let y = TOP, i = at(d, pos), c = Math.max(0, pos - d.blocks[i].o), end = null; const pt = /^(pt|es|gl)/i.test(d.lang || 'pt');
+    if (c >= d.blocks[i].s.length && d.blocks[i].t !== 'img' && d.blocks[i].t !== 'hr') { i++; c = 0; }
+    for (; i < d.blocks.length; i++, c = 0) {
+      const b = d.blocks[i], first = !it.length; if (!first && !c && (b.nb || b.t === 'h1' && it.some(q => !q.hd))) { end = b.o; break; }
+      if (b.t === 'hr') { if (!first) { y += LH * .6; if (y < BOT - LH) it.push({ hr: 1, y }); y += LH * 1.4; } continue; }
+      if (b.t === 'img') { const z = d.dim?.[b.src] || [600, 400], mw = HW - 2 * MX, mh = BOT - TOP + l.s, k = Math.min(mw / z[0], mh / z[1], Math.max(1.4, 260 / Math.max(z[0], z[1]))), w = z[0] * k, h = z[1] * k; if (!first && y + h > BOT + 10) { end = b.o; break; } const ty = first && h > mh * .8 ? TOP - l.s + (mh - h) / 2 : y - l.s * .5; it.push({ img: b.src, x: (HW - w) / 2, y: ty, w, h }); y = ty + h + LH * 1.3; continue; }
+      const hd = b.t[0] === 'h', h1 = b.t === 'h1', k = h1 ? 1.5 : b.t === 'h2' ? 1.12 : b.t === 'q' ? .94 : 1, lh = hd ? Math.round(l.s * k * 1.26) : LH, base = h1 ? 1 : b.t === 'h2' ? 2 : 0, x0 = MX + (b.t === 'q' ? 40 : 0), full = HW - 2 * x0;
+      if (hd && !c) { if (h1) y = first ? y + LH * 2.4 : y + LH * .4; else if (!first) y += LH * .8; if (!first && y > BOT - lh - LH * 3) { end = b.o; break; } }
+      const prev = d.blocks[i - 1], ind = hd || c || !prev || prev.t !== 'p' && prev.t !== 'q' ? 0 : l.s * 1.35, runs = b.r || [], stAt = p => { let s = base; for (const r of runs) if (p >= r[0] && p < r[1]) s ^= r[2]; return s; };
+      /* palavras: trechos com o mesmo estilo dentro de cada palavra */
+      const s = b.s; let p = c, line = [], lw = 0, lead = !c, stop = false; const sp = width(font(l, base & 2, k), ' '), put = last => {
+        const av = full - (lead ? ind : 0), tw = line.reduce((a, q) => a + q.w, 0), n = line.length - 1; let g = sp, x = x0 + (lead ? ind : 0); if (hd) x = (HW - tw - n * sp) / 2; else if (!last && n > 0) { g = (av - tw) / n; if (g > sp * 5.5) g = sp; } if (rich) { const o = { y, hd, ws: [] }; for (const q of line) { let X = x; for (const e of q.e) { o.ws.push({ s: e.s, x: X, w: e.w, f: e.f, a: b.o + e.a, n: e.n }); X += e.w; } x += q.w + g; } it.push(o); } else it.push({ hd }); y += lh; line = []; lw = 0; lead = false;
+      };
+      const word = (a, z, hy) => { const e = []; let q = a, w = 0; while (q < z) { const t = stAt(q); let j = q + 1; while (j < z && stAt(j) === t) j++; const f = font(l, t, k), v = s.slice(q, j) + (hy && j === z ? '-' : ''), W = width(f, v); e.push({ s: v, w: W, f, a: q, n: j - q }); w += W; q = j; } return { e, w }; };
+      while (p < s.length) {
+        while (s[p] === ' ') p++; if (p >= s.length) break; if (!line.length && y > BOT) { end = b.o + p; stop = true; break; } let z = s.indexOf(' ', p); if (z < 0) z = s.length; const av = full - (lead ? ind : 0); let w = word(p, z);
+        if (lw + w.w + line.length * sp <= av + .5) { line.push(w); lw += w.w; p = z; continue; }
+        const room = av - lw - line.length * sp; let cut = 0; if (!hd && pt && room > l.s * 1.6) { const wd = s.slice(p, z); for (const q of hyph(wd)) if (width(font(l, base, k), wd.slice(0, q) + '-') < room) cut = q; }
+        if (!cut && !line.length) { cut = z - p; while (cut > 1 && word(p, p + cut).w > av) cut--; const t = word(p, p + cut); line.push(t); lw += t.w; p += cut; put(true); continue; }
+        if (cut) { line.push(word(p, p + cut, true)); lw += line[line.length - 1].w; p += cut; } put(false);
+      }
+      if (stop) break; if (line.length) put(true); y += hd ? (h1 ? LH * 1.5 : LH * .35) : b.t === 'q' ? LH * .15 : 0;
+    }
+    return { it, end: end ?? d.len, a: pos };
+  }
+  B.paginate = async (d, l, step) => { await F.fonts(); const st = [0]; let p = 0, t = performance.now(); for (;;) { const r = one(d, l, p, false); if (r.end >= d.len) break; if (r.end <= p) { p++; continue; } p = r.end; st.push(p); if (performance.now() - t > 24) { step && step(p / d.len); await F.wait(0); t = performance.now(); } } return st; };
+
+  /* ---------- páginas ↔ posição ---------- */
+  B.count = b => b.kind === 'texto' ? b.st.length + 1 : b.n;           // em livros de texto, a página 1 é a folha de rosto
+  B.spreads = b => Math.floor(B.count(b) / 2) + 1; B.setPages = b => { b.pages = Array.from({ length: B.spreads(b) }, (_, i) => b.id + ':' + i); return b; };
+  B.pageOf = (b, pos) => { if (b.kind !== 'texto') return clamp(pos + 1, 1, b.n); let a = 0, z = b.st.length - 1; while (a < z) { const m = (a + z + 1) >> 1; b.st[m] <= pos ? a = m : z = m - 1; } return a + 2; };
+  B.posOf = (b, n) => b.kind !== 'texto' ? clamp(n - 1, 0, b.n - 1) : n < 2 ? 0 : b.st[Math.min(n - 2, b.st.length - 1)];
+  B.endOf = (b, n) => b.kind !== 'texto' ? n : n < 2 ? 0 : b.st[n - 1] ?? b.len; B.spreadOf = n => n >> 1; B.first = i => Math.max(1, i * 2);
+  B.pct = b => { const n = B.count(b); return b.pos ? clamp(Math.round((b.kind === 'texto' ? b.pos / b.len : b.pos / Math.max(1, b.n - 1)) * 100), 1, 100) : b.started ? 1 : 0; };
+  B.chapter = (b, pos) => { let r = null; for (const t of b.toc || []) { if (t.p > pos) break; r = t; } return r; };
+
+  /* ---------- páginas de PDF e quadrinhos em imagem ---------- */
+  let pdf = null; const shots = new Map();
+  const pdfOf = async id => { if (pdf?.id === id) return pdf.d; pdf?.d.then(d => d.destroy()).catch(() => { }); const d = (async () => { const f = await DB.get('files', id + ':0'), P = await F.formats.pdfjs(); return P.getDocument({ data: new Uint8Array(await f.blob.arrayBuffer()), isEvalSupported: false }).promise; })(); pdf = { id, d }; return d; };
+  B.shot = async (b, n, H = 1700) => { const k = b.id + '|' + n + '|' + H; if (shots.has(k)) return shots.get(k); const p = (async () => { if (b.kind === 'imagens') return F.loadImg((await DB.get('blobs', b.id + ':p' + (n - 1))).blob); const pg = await (await pdfOf(b.id)).getPage(n), v = pg.getViewport({ scale: 1 }), s = Math.min(H / v.height, 2600 / v.width), vp = pg.getViewport({ scale: s }), c = F.cv(vp.width, vp.height); await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; return c; })(); shots.set(k, p); const max = F.light ? 8 : 14; for (const q of shots.keys()) { if (shots.size <= max) break; if (q !== k) shots.delete(q); } try { const c = await p; if (shots.get(k) === p) shots.set(k, c); return c; } catch (e) { shots.delete(k); throw e; } };
+  const shotNow = (b, n) => { const s = shots.get(b.id + '|' + n + '|1700'); return s && !s.then ? s : null; };
+
+  /* ---------- desenho do papel ---------- */
+  const lays = new Map(); const layout = (b, d, n) => { const k = b.id + '|' + n; let r = lays.get(k); if (!r) { r = one(d, b.lay, b.st[n - 2], true); lays.set(k, r); while (lays.size > 60) lays.delete(lays.keys().next().value); } return r; };
+  B.byId = new Map(); B.relayout = id => { for (const k of [...lays.keys()]) if (k.startsWith(id + '|')) lays.delete(k); };
+  let fib; const fibre = () => { if (fib) return fib; const c = F.cv(512, 512), x = c.getContext('2d'), d = x.createImageData(512, 512); for (let i = 0; i < 262144; i++) { const v = (F.tooth[i] - .5) * 10 + (F.cloud[i] - .5) * 3; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v > 0 ? 255 : 60; d.data[i * 4 + 3] = Math.abs(v); } x.putImageData(d, 0, 0); return fib = c; };
+  B.tone = () => F.theme?.dark ? { bg: '#d9d0bd', ink: '#241f19', dim: .8 } : { bg: '#faf6ec', ink: '#26221d', dim: 1 };
+  B.marks = { amarelo: '#ffe56b', verde: '#a6ecc0', rosa: '#ffc0cf', azul: '#b5dcff' };
+  B.ready = async paper => { const b = paper && B.byId.get(paper.b); if (!b) return; await F.fonts(); const L = paper.i * 2, ns = [L, L + 1].filter(n => n >= 1 && n <= B.count(b)); if (b.kind === 'texto') { const d = await B.doc(b.id); if (L === 0) await F.bitmap(b.cover.img); await Promise.all(ns.filter(n => n > 1).flatMap(n => layout(b, d, n).it.filter(q => q.img).map(q => F.bitmap(b.id + ':' + q.img)))); } else await Promise.all(ns.map(n => B.shot(b, n).catch(() => null))); };
+  F.paperColor = () => B.tone().bg;
+  F.drawPaper = (g, paper, s = 1, ox = 0, oy = 0) => {
+    const T = B.tone(), b = B.byId.get(paper.b); g.save(); g.setTransform(s, 0, 0, s, -ox * s, -oy * s); g.fillStyle = T.bg; g.fillRect(0, 0, 1600, 1200); if (b) { half(g, b, paper.i * 2, 0, T); half(g, b, paper.i * 2 + 1, HW, T); } g.fillStyle = g.createPattern(fibre(), 'repeat'); g.fillRect(0, 0, 1600, 1200); g.restore();
+  };
+  const ribbon = (g, X) => { const x = X + 706; g.fillStyle = '#00000022'; g.fillRect(x + 3, 0, 34, 96); g.fillStyle = '#c8323a'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 34, 0); g.lineTo(x + 34, 98); g.lineTo(x + 17, 82); g.lineTo(x, 98); g.fill(); };
+  function half(g, b, n, X, T) {
+    if (n < 1 || n > B.count(b)) { if (n < 1) { g.fillStyle = F.col.a(b.cover.s, .16); g.fillRect(X, 0, HW, HH); } return; }
+    if (b.kind !== 'texto') { const c = shotNow(b, n); g.fillStyle = b.kind === 'pdf' ? (T.dim < 1 ? '#e4e0d8' : '#fff') : '#15151a'; g.fillRect(X, 0, HW, HH); if (c) { const k = Math.min(HW / c.width, HH / c.height), w = c.width * k, h = c.height * k, x = X + (X ? 0 : HW - w); g.imageSmoothingQuality = 'high'; g.globalAlpha = 1; if (T.dim < 1 && b.kind === 'pdf') g.globalCompositeOperation = 'multiply'; g.drawImage(c, x, (HH - h) / 2, w, h); g.globalCompositeOperation = 'source-over'; } }
+    else if (n === 1) { g.fillStyle = T.ink; g.textAlign = 'center'; let z = 72, L; const wrap = () => { g.font = `700 ${z}px Literata`; const o = []; let l = ''; for (const q of b.title.split(/\s+/)) { const t = l ? l + ' ' + q : q; if (g.measureText(t).width > 600 && l) { o.push(l); l = q; } else l = t; } o.push(l); return o; }; do L = wrap(); while ((L.length > 5 || L.some(l => g.measureText(l).width > 620)) && --z > 28); L.forEach((l, i) => g.fillText(l, X + 400, 420 + i * z * 1.16)); g.font = 'italic 400 32px Literata'; if (b.author) g.fillText(b.author, X + 400, 420 + L.length * z * 1.16 + 34, 620); if (b.year) { g.font = '400 24px Literata'; g.fillText(String(b.year), X + 400, 1070); } g.textAlign = 'left'; }
+    else {
+      const d = B.docNow(b.id); if (!d) return; const p = layout(b, d, n), z = p.end; for (const m of b.marks || []) if (m.a < z && m.b > p.a) { g.fillStyle = B.marks[m.c] || B.marks.amarelo; for (const l of p.it) if (l.ws) { let x0 = null, x1; for (const w of l.ws) { if (w.a >= m.b || w.a + w.n <= m.a) continue; const f = Math.max(0, m.a - w.a) / w.n, t = Math.min(w.n, m.b - w.a) / w.n; x0 ??= w.x + w.w * f; x1 = w.x + w.w * t; } if (x0 != null) g.fillRect(X + x0 - 3, l.y - b.lay.s * .86, x1 - x0 + 6, b.lay.s * 1.16); } }
+      g.fillStyle = T.ink; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; for (const q of p.it) { if (q.ws) for (const w of q.ws) { if (g.font !== w.f) g.font = w.f; g.fillText(w.s, X + w.x, q.y); } else if (q.img) { const im = F.bitmapNow(b.id + ':' + q.img); if (im) { g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'multiply'; g.drawImage(im, X + q.x, q.y, q.w, q.h); g.globalCompositeOperation = 'source-over'; } } else if (q.hr) { g.font = '400 26px Literata'; g.textAlign = 'center'; g.fillText('* * *', X + 400, q.y); g.textAlign = 'left'; } }
+      g.font = 'italic 400 21px Literata'; g.globalAlpha = .62; g.textAlign = 'center'; g.fillText(String(n), X + 400, 1152); g.textAlign = 'left'; g.globalAlpha = 1;
+    }
+    const a = B.posOf(b, n), e = B.endOf(b, n); if (n > 1 || b.kind !== 'texto') if ((b.fitas || []).some(f => b.kind === 'texto' ? f >= a && f < e : f === n - 1)) ribbon(g, X);
+  }
+
+  /* ---------- adicionar um livro à biblioteca ---------- */
+  B.create = async (P, file, step) => {
+    const id = U.uid(), now = Date.now(); let cov = P.cover, own = !!cov; if (cov) try { const im = await F.loadImg(cov); if (im.width < 40) throw 0; } catch (e) { cov = null; own = false; } if (!cov) cov = await F.makeCover(P.title, P.author, [...P.title].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7));
+    const im = await F.loadImg(cov), q = Math.min(1, 1400 / im.height); if (q < 1) { const c = F.cv(im.width * q, im.height * q), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); cov = await F.toBlob(c, 'image/jpeg', .9); } await DB.put('blobs', { id: id + ':capa', blob: cov });
+    const b = { id, kind: P.kind, fmt: P.fmt, size: P.size, title: P.title, author: P.author, desc: P.desc, year: P.year, genres: P.genres, lang: (P.lang || 'pt').toLowerCase(), cover: { img: id + ':capa', r: im.height / im.width, own, ...F.coverColors(im) }, nota: 0, pub: null, added: now, opened: 0, pos: 0, started: false, reads: [], pastas: [], marks: [], fitas: [], toc: [], lay: B.newLay() };
+    if (P.kind === 'texto') { const d = index({ id, lang: b.lang, blocks: P.blocks, dim: {} }), used = new Set(P.blocks.filter(x => x.t === 'img').map(x => x.src)); for (const k of used) { let bl = P.res.get(k), ok = false; try { const m = await F.loadImg(bl); d.dim[k] = [m.width, m.height]; ok = true; if (m.width * m.height > 4e6) { const s = Math.sqrt(4e6 / (m.width * m.height)), c = F.cv(m.width * s, m.height * s); c.getContext('2d').drawImage(m, 0, 0, c.width, c.height); bl = await F.toBlob(c, 'image/jpeg', .88); } } catch (e) { } if (ok) await DB.put('blobs', { id: id + ':' + k, blob: bl }); } d.blocks = d.blocks.filter(x => x.t !== 'img' || d.dim[x.src]); let map = 0; if (d.blocks.length !== P.blocks.length) { const keep = new Set(d.blocks), nm = []; for (const x of P.blocks) { nm.push(map); if (keep.has(x)) map++; } for (const t of P.toc) t.b = Math.min(nm[t.b] ?? 0, d.blocks.length - 1); index(d); } if (!d.blocks.length) d.blocks.push({ t: 'p', s: '(Este livro não tem texto.)' }), index(d); b.len = d.len; b.st = await B.paginate(d, b.lay, step); b.toc = (P.toc.length ? P.toc : d.blocks.map((x, i) => x.t === 'h1' && { t: x.s.slice(0, 140), b: i }).filter(Boolean)).map(t => ({ t: t.t, p: d.blocks[Math.min(t.b, d.blocks.length - 1)].o })).sort((a, z) => a.p - z.p); await DB.put('docs', d); }
+    else { b.n = P.n; b.toc = P.toc.map(t => ({ t: t.t, p: t.b })); if (P.kind === 'pdf') { await DB.put('files', { id: id + ':0', blob: new Blob([await file.arrayBuffer()], { type: 'application/pdf' }) }); await DB.put('docs', { id, txt: P.txt }); } else for (const [k, v] of P.res) await DB.put('blobs', { id: id + ':' + k, blob: v }); }
+    B.setPages(b); B.byId.set(id, b); return b;
+  };
+  B.load = b => { B.setPages(b); B.byId.set(b.id, b); return b; };
+  B.save = b => { const { pages, ...r } = b; return DB.put('books', r); };
+  B.remove = async b => { B.byId.delete(b.id); B.forget(b.id); if (pdf?.id === b.id) pdf = null; for (const s of ['blobs', 'files', 'pages']) await DB.delOf(s, b.id); await DB.del('docs', b.id); await DB.del('books', b.id); };
+  /* mudar a letra do livro de papel refaz as páginas; as anotações à mão ficam na página em que foram feitas */
+  B.setLay = async (b, l, step) => { const d = await B.doc(b.id), pos = b.pos; b.st = await B.paginate(d, l, step); b.lay = l; B.relayout(b.id); B.setPages(b); b.pos = pos; await B.save(b); };
+  B.hasInk = async b => (await DB.keys('pages', b.id)).length > 0;
+})();

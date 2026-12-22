@@ -2,12 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Livros: cadernos de desenho</title>
-<meta name="claude:search" content="Aplicativo de cadernos de desenho em português. Mostra uma biblioteca de cadernos 3D que abrem, folheiam com páginas curvas e se aproximam até virar a tela de desenho, com lápis, cera, tinteiro, aquarela, tesoura, paletas e papéis. Caderno de esboços, sketchbook, app de desenho com visual de aplicativo iOS.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="description" content="Cadernos de desenho no navegador: abra, folheie com páginas que se curvam e desenhe com lápis, cera, tinteiro, aquarela e tesoura. Funciona sem conta e sem internet.">
-<meta property="og:title" content="Livros: cadernos de desenho">
-<meta property="og:description" content="Abra um caderno, vire a folha e desenhe. No navegador, sem conta.">
+<title>Livros</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Sua estante de livros no navegador: abra EPUB, PDF, MOBI e outros formatos em 3D, leia em tela cheia, sublinhe, cole bilhetes e acompanhe suas metas.">
+<meta property="og:title" content="Livros: sua estante de leitura">
+<meta property="og:description" content="Abra, folheie, leia e anote seus livros. Sem conta e sem internet.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://eusaturnio.github.io/livros/icons/capa.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -22,26 +21,29 @@
 </head>
 <body data-mode="busy">
 <div id="wall"></div>
-<canvas id="gl" aria-label="Cadernos. Use as setas para folhear e Enter para abrir." tabindex="-1"></canvas>
-<div id="grid" aria-label="Visão geral das páginas"></div>
+<canvas id="gl" aria-label="Estante. Use as setas para escolher um livro e Enter para abrir." tabindex="-1"></canvas>
 <div id="ed"></div>
 <div id="ui"></div>
-<div id="load" role="status">Abrindo a biblioteca…</div>
+<div id="load" role="status">Abrindo a estante…</div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="cyl"><stop offset="0" stop-color="#000" stop-opacity=".34"/><stop offset=".2" stop-color="#000" stop-opacity=".04"/><stop offset=".36" stop-color="#fff" stop-opacity=".3"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></linearGradient></defs></svg>
 <script src="vendor/three.min.js"></script>
+<script src="vendor/fflate.min.js"></script>
 <script src="js/util.js"></script>
 <script src="js/store.js"></script>
-<script src="js/papers.js"></script>
+<script src="js/formats.js"></script>
+<script src="js/book.js"></script>
 <script src="js/covers.js"></script>
+<script src="js/stats.js"></script>
 <script src="js/brushes.js"></script>
 <script src="js/render.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/theme.js"></script>
 <script src="js/tray.js"></script>
 <script src="js/editor.js"></script>
-<script src="js/library.js"></script>
-<script src="js/demo.js"></script>
+<script src="js/telas.js"></script>
 <script src="js/main.js"></script>
+<script src="js/reader.js"></script>
+<script src="js/guia.js"></script>
 <script src="js/web.js"></script>
 </body>
 </html>

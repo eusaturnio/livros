@@ -1,46 +1,45 @@
-# Livros: cadernos de desenho
+# Livros
 
-Cópia independente do [Folha](https://github.com/eusaturnio/folha), com armazenamento próprio no navegador. Importa também projetos `.json` exportados pelo Folha.
+Estante de leitura no navegador. Você adiciona seus arquivos, eles viram livros em 3D que abrem e folheiam, e dá para ler em tela cheia, sublinhar, colar fitas e bilhetes e acompanhar metas.
 
-![Biblioteca de cadernos do Livros](icons/capa.jpg)
+![Estante do Livros](icons/capa.jpg)
 
-Cadernos 3D que abrem e folheiam com páginas que se curvam. São 12 instrumentos de desenho, cada um com o próprio traço, além de borracha, esfuminho, tesoura, formas, régua, imagens e modelos de papel. Dá para bloquear objetos, exportar em PNG e PDF e usar sem internet.
+Aplicativo web estático: não há servidor, conta nem etapa de compilação. Livros e anotações ficam no navegador de quem usa.
 
-Aplicativo web estático: não há servidor, conta nem etapa de compilação. Os cadernos ficam no navegador de quem usa.
+## O que faz
+
+- **Formatos:** EPUB, PDF, MOBI, AZW3, TXT, DOCX, FB2 e CBZ. Arquivos com proteção contra cópia (DRM) não abrem.
+- **Telas:** Início (lendo, recentes, meta diária, lidos no ano), Estante (3D ou grade, com filtros), Quero ler e pastas, Autores e Buscar.
+- **Anotações:** caneta, lápis, marca-texto, fita adesiva, bilhete, borracha e fita de marcar página.
+- **Tela cheia:** quatro fundos, brilho, quatro fontes, tamanho, espaçamento, margens, alinhamento, virar páginas ou rolar.
+- **Aparência:** clara, escura ou automática.
+- **Cópia de segurança:** em Ajustes, exporta e importa a biblioteca inteira em um arquivo `.livros`.
+
+## Rede
+
+O aplicativo funciona sem internet depois da primeira visita. A única consulta externa é a nota do público: ao adicionar um livro, título e autor são enviados ao [Open Library](https://openlibrary.org). Dá para desligar em Ajustes.
 
 ## Publicação
 
-Este repositório ainda não está publicado. Ao ativar o GitHub Pages na branch `main`, o endereço será https://eusaturnio.github.io/livros/ e cada envio atualizará o site.
+O repositório ainda não está publicado. Ao ativar o GitHub Pages na branch `main`, o endereço será https://eusaturnio.github.io/livros/. Qualquer hospedagem de arquivos estáticos com HTTPS serve.
 
-### Em outra hospedagem
+Ao publicar uma alteração, mude o número em `const V = 'livros-2'` no `sw.js`: quem já usa recebe o aviso de versão nova.
 
-Envie **o conteúdo desta pasta** para qualquer hospedagem de arquivos estáticos com HTTPS (Netlify, Cloudflare Pages, Vercel, GitHub Pages ou a sua). Os caminhos são relativos, então funciona também em subpasta. Com HTTPS o Livros pode ser instalado como aplicativo e abre sem internet depois da primeira visita.
-
-Nesse caso, troque o endereço em `og:image`, no `index.html`, pelo do seu site.
-
-Ao publicar uma alteração, mude o número em `const V = 'livros-1'` no `sw.js`: quem já usa recebe o aviso "Há uma versão nova".
-
-## Usar sem hospedar
-
-Abra `index.html` com dois cliques. Tudo funciona, menos a instalação.
+Para testar no computador, sirva a pasta (`python3 -m http.server`) e abra `http://localhost:8000`. Abrir o `index.html` com dois cliques não basta para PDF e Kindle.
 
 ## Arquivos
 
 | Arquivo | Função |
 |---|---|
-| `js/scene.js` | Cena 3D: cadernos, abertura, leque de folhas, virada com curvatura |
-| `js/brushes.js` | Instrumentos. Cada um é registrado com `F.brush.add(id, {...})` |
-| `js/render.js` | Composição da página: borracha, recorte, mistura, preenchimento, formas |
-| `js/editor.js` | Gestos, seleção, zoom, histórico, salvamento automático |
-| `js/theme.js` | Aparência clara, escura ou automática e cor de destaque da capa |
-| `js/tray.js` | Barra e painel de instrumentos, propriedades, cores e paletas |
-| `js/library.js` | Biblioteca, busca, capas, papéis, exportação |
-| `js/web.js`, `sw.js`, `manifest.webmanifest` | Endereços, botão Voltar, instalação, uso sem internet, aviso de duas abas |
-| `js/store.js` | IndexedDB, projeto `.json`, PDF |
-| `js/papers.js`, `js/covers.js` | Papéis e estampas de capa |
-| `js/demo.js` | Cadernos de exemplo do primeiro acesso |
-| `vendor/` | Three.js 0.159 (MIT) e fonte Schibsted Grotesk e Inter (OFL), locais. Licenças em `vendor/LICENCAS.txt` |
-
-## Criar um instrumento novo
-
-Registre-o em `brushes.js` com `motor: 'tinta'` (vetorial) ou `motor: 'campo'` (simulação por pixel), `gap`, `stamp` e, no segundo caso, `shade`. Acrescente o desenho dele em `ART`, no `tray.js`. Os demais instrumentos não são afetados.
+| `js/formats.js` | Leitura de cada formato: texto, capa, autor, descrição, gênero, sumário |
+| `js/book.js` | Diagramação das páginas, desenho do papel, posição de leitura |
+| `js/covers.js` | Capas, vinco da lombada e arte para livros sem capa |
+| `js/scene.js` | Cena 3D: estante, abertura, folhas, virada com curvatura |
+| `js/telas.js` | Início, Estante, Quero ler, Autores, Buscar, ficha, filtros, adicionar, ajustes |
+| `js/main.js` | Estados, navegação, gestos e teclado |
+| `js/reader.js` | Leitura em tela cheia |
+| `js/editor.js`, `js/render.js`, `js/brushes.js`, `js/tray.js` | Anotações |
+| `js/stats.js` | Metas e páginas lidas |
+| `js/store.js` | Armazenamento (IndexedDB) e cópia de segurança |
+| `js/theme.js`, `js/guia.js`, `js/web.js`, `sw.js` | Aparência, livro de boas-vindas, instalação e uso sem internet |
+| `vendor/` | Three.js, PDF.js, foliate-js (Kindle), fflate e fontes. Licenças em `vendor/LICENCAS.txt` |

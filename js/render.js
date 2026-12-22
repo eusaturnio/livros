@@ -22,6 +22,17 @@
   /* ---------- desenho de cada tipo no espaço local ---------- */
   const smoothLoop = (g, l) => { const n = l.length; g.moveTo((l[n - 2] + l[0]) / 2, (l[n - 1] + l[1]) / 2); for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; g.quadraticCurveTo(l[i], l[i + 1], (l[i] + l[j]) / 2, (l[i + 1] + l[j + 1]) / 2); } g.closePath(); };
   const headAt = (g, x, y, a, w) => { const L = w * 3.2 + 7; g.beginPath(); g.moveTo(x - Math.cos(a - .5) * L, y - Math.sin(a - .5) * L); g.lineTo(x, y); g.lineTo(x - Math.cos(a + .5) * L, y - Math.sin(a + .5) * L); g.stroke(); };
+  /* fita adesiva: bordas picotadas, um pouco transparente, com cinco estampas */
+  function tape(g, { w, h, c, p }) {
+    g.save(); g.beginPath(); g.moveTo(0, 0); for (let i = 1; i <= 8; i++) g.lineTo(i % 2 ? h * .1 : 0, i * h / 8); for (let i = 8; i >= 0; i--) g.lineTo(w - (i % 2 ? h * .1 : 0), i * h / 8); g.closePath(); g.clip(); g.globalAlpha = .84; g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.55)';
+    if (p === 0) for (let i = -h; i < w; i += h * .42) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.lineTo(i + h * 1.18, 0); g.lineTo(i + h * .18, h); g.fill(); }
+    if (p === 1) for (let i = 0, k = h * .34; i < w; i += k) for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(i + (j % 2) * k / 2 + k / 4, (j + .5) * h / 3, h * .055, 0, TAU); g.fill(); }
+    if (p === 2) for (let i = 0; i < w; i += h * .26) g.fillRect(i, 0, h * .1, h); if (p === 3) for (let j = 0; j < 3; j++) g.fillRect(0, h * (.16 + j * .29), w, h * .1);
+    g.globalAlpha = .16; g.fillStyle = '#fff'; g.fillRect(0, h * .06, w, h * .2); g.fillStyle = '#000'; g.globalAlpha = .07; g.fillRect(0, h * .9, w, h * .1); g.restore();
+  }
+  /* bilhete adesivo com letra de mão; o tamanho da letra se ajusta ao texto */
+  R.noteLines = (g, s, w, h) => { let z = 46, L; const wrap = () => { g.font = `600 ${z}px Caveat, cursive`; L = []; for (const p of s.split('\n')) { let l = ''; for (const q of p.split(' ')) { const t = l ? l + ' ' + q : q; if (g.measureText(t).width > w && l) { L.push(l); l = q; } else l = t; } L.push(l); } return L.length * z * .98 > h || L.some(l => g.measureText(l).width > w); }; while (wrap() && z > 17) z -= 2; return [L, z]; };
+  function note(g, { w, h, c, s }) { const m = 12; g.save(); g.shadowColor = 'rgba(30,20,10,.32)'; g.shadowBlur = 11 * Math.hypot(g.getTransform().a, g.getTransform().b); g.shadowOffsetY = 4 * Math.hypot(g.getTransform().a, g.getTransform().b); g.fillStyle = c; g.fillRect(m, m, w - 2 * m, h - 2 * m); g.shadowColor = 'transparent'; g.fillStyle = 'rgba(0,0,0,.045)'; g.fillRect(m, m, w - 2 * m, 30); if (s) { const [L, z] = R.noteLines(g, s, w - 2 * m - 36, h - 2 * m - 50); g.fillStyle = '#2f2a22'; g.textBaseline = 'alphabetic'; L.forEach((l, i) => g.fillText(l, m + 18, m + 34 + z * (.72 + i * .98))); } g.restore(); }
   function paint(it, g, win) {
     if (it.t === 'stroke') return B.render(it, g, win);
     g.setTransform(win.s, 0, 0, win.s, -win.x * win.s, -win.y * win.s);
@@ -34,7 +45,8 @@
       else { g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); if (it.k !== 'line') g.closePath(); }
       if (it.fill) { g.fillStyle = it.fill; g.fill(); } if (it.w > 0) g.stroke();
       if (it.heads && p) { const n = p.length; headAt(g, p[n - 2], p[n - 1], Math.atan2(p[n - 1] - p[n - 3], p[n - 2] - p[n - 4]), it.w); if (it.heads > 1) headAt(g, p[0], p[1], Math.atan2(p[1] - p[3], p[0] - p[2]), it.w); }
-    } else if (it.t === 'img') { const b = F.bitmapNow(it.blob); if (!b) return; g.imageSmoothingQuality = 'high'; const c = it.crop; if (c) { const k = b.width / it.w, q = b.height / it.h; g.drawImage(b, c.x * k, c.y * q, c.w * k, c.h * q, c.x, c.y, c.w, c.h); } else g.drawImage(b, 0, 0, it.w, it.h); }
+    } else if (it.t === 'fita') tape(g, it); else if (it.t === 'nota') note(g, it);
+    else if (it.t === 'img') { const b = F.bitmapNow(it.blob); if (!b) return; g.imageSmoothingQuality = 'high'; const c = it.crop; if (c) { const k = b.width / it.w, q = b.height / it.h; g.drawImage(b, c.x * k, c.y * q, c.w * k, c.h * q, c.x, c.y, c.w, c.h); } else g.drawImage(b, 0, 0, it.w, it.h); }
   }
 
   /* borracha: disco macio reaproveitado */
@@ -81,7 +93,10 @@
   R.item = (g, it, S, ox = 0, oy = 0, view) => {
     if (it.t === 'erase') { const m = mat(it); g.save(); g.setTransform(S * m[0], S * m[1], S * m[2], S * m[3], S * (m[4] - ox), S * (m[5] - oy)); R.eraseSeg(g, it.e); g.restore(); return; }
     if (it.t === 'blend') { g.save(); for (const u of it.subs) { const f = R.blendRun(g, it, S, ox, oy); for (let i = 0; i < u.p.length; i += 3) f(u.p[i], u.p[i + 1]); } g.restore(); return; }
-    const r = R.raster(it, S, view); if (!r) return; const m = mat(it); g.save(); g.globalAlpha = R.alphaOf(it); g.globalCompositeOperation = R.mixOf(it); g.imageSmoothingQuality = 'high';
+    const r = R.raster(it, S, view); if (!r) return; const m = mat(it);
+    /* marca-texto: o papel embaixo entra multiplicado no próprio traço, e as letras continuam nítidas */
+    if (g.paper && it.tool === 'marcatexto') { const b = R.box(it), W = g.canvas.width, H = g.canvas.height, x0 = clamp(Math.floor((b.x - ox) * S), 0, W), y0 = clamp(Math.floor((b.y - oy) * S), 0, H), w = Math.ceil(Math.min(W, (b.x + b.w - ox) * S + 1)) - x0, h = Math.ceil(Math.min(H, (b.y + b.h - oy) * S + 1)) - y0; if (w < 1 || h < 1) return; const c = F.cv(w, h), q = c.getContext('2d'), put = () => { q.setTransform(S * m[0], S * m[1], S * m[2], S * m[3], S * (m[4] - ox) - x0, S * (m[5] - oy) - y0); q.drawImage(r.c, r.x, r.y, r.w, r.h); }; F.drawPaper(q, g.paper, S, ox + x0 / S, oy + y0 / S); q.globalCompositeOperation = 'multiply'; q.globalAlpha = R.alphaOf(it); put(); q.globalCompositeOperation = 'destination-in'; q.globalAlpha = 1; put(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(c, x0, y0); g.restore(); return; }
+    g.save(); g.globalAlpha = R.alphaOf(it); g.globalCompositeOperation = R.mixOf(it); g.imageSmoothingQuality = 'high';
     const pure = m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && Math.abs(r.s - S) < 1e-3;
     if (pure) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(r.c, Math.round((r.x + m[4] - ox) * S), Math.round((r.y + m[5] - oy) * S)); }
     else { g.setTransform(S * m[0], S * m[1], S * m[2], S * m[3], S * (m[4] - ox), S * (m[5] - oy)); g.drawImage(r.c, r.x, r.y, r.w, r.h); } g.restore();
@@ -105,7 +120,7 @@
   R.merge = (g, L, x = 0, y = 0, w = g.canvas.width, h = g.canvas.height) => { x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(g.canvas.width - x, Math.ceil(w)); h = Math.min(g.canvas.height - y, Math.ceil(h)); if (w <= 0 || h <= 0) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(x, y, w, h); for (const l of L) { g.globalCompositeOperation = l.mul ? 'multiply' : 'source-over'; g.drawImage(l.c, x, y, w, h, x, y, w, h); } g.restore(); };
 
   /* imagem final de uma página (papel + tinta) */
-  R.page = async (page, w, bare) => { await F.readyPage(page); const s = w / F.PW, ink = F.cv(w, F.PH * s), g = ink.getContext('2d'); let t = performance.now(); const tick = async () => { if (performance.now() - t > 24) { await F.wait(0); t = performance.now(); } }; if (R.layered(page.items)) R.merge(g, await R.layers(page.items, s, ink.width, ink.height, 0, 0, null, false, tick)); else for (const it of page.items) { R.item(g, it, s); await tick(); } const c = F.cv(w, F.PH * s), x = c.getContext('2d'); if (!bare) F.drawPaper(x, page.paper, s); x.drawImage(ink, 0, 0); return c; };
+  R.page = async (page, w, bare) => { await F.readyPage(page); const s = w / F.PW, ink = F.cv(w, F.PH * s), g = ink.getContext('2d'); g.paper = page.paper; let t = performance.now(); const tick = async () => { if (performance.now() - t > 24) { await F.wait(0); t = performance.now(); } }; if (R.layered(page.items)) R.merge(g, await R.layers(page.items, s, ink.width, ink.height, 0, 0, null, false, tick)); else for (const it of page.items) { R.item(g, it, s); await tick(); } const c = F.cv(w, F.PH * s), x = c.getContext('2d'); if (!bare) F.drawPaper(x, page.paper, s); x.drawImage(ink, 0, 0); return c; };
 
   /* ---------- teste de toque ---------- */
   let hitC; R.hit = (it, x, y, tol = 6) => {                         // o ponto encosta no conteúdo visível?
@@ -130,7 +145,7 @@
   };
   R.simplify = (p, eps, closed) => { const n = p.length / 2; if (n < 4) return p; const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1; const st = [[0, n - 1]]; if (closed) { let far = 0, fd = 0; for (let i = 1; i < n; i++) { const d = Math.hypot(p[i * 2] - p[0], p[i * 2 + 1] - p[1]); if (d > fd) { fd = d; far = i; } } keep[far] = 1; st.length = 0; st.push([0, far], [far, n - 1]); } while (st.length) { const [a, b] = st.pop(); let d = 0, k = -1; for (let i = a + 1; i < b; i++) { const e = U.segDist(p[i * 2], p[i * 2 + 1], p[a * 2], p[a * 2 + 1], p[b * 2], p[b * 2 + 1]); if (e > d) { d = e; k = i; } } if (d > eps) { keep[k] = 1; st.push([a, k], [k, b]); } } const o = []; for (let i = 0; i < n; i++) if (keep[i]) o.push(p[i * 2], p[i * 2 + 1]); return o; };
 
-  /* ---------- adesivo: silhueta arredondada do que foi recortado ---------- */
+  /* ---------- silhueta arredondada do que foi recortado ---------- */
   R.soften = (p, sig, step = 3) => {                                 // reamostra um contorno fechado e o suaviza ao longo do próprio comprimento
     const n = p.length / 2, D = [0]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; D.push(D[i] + Math.hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1])); } const L = D[n], N = clamp(Math.round(L / step), 24, 1400), d = L / N, q = []; for (let i = 0, k = 0; i < N; i++) { const t = i * d; while (D[k + 1] < t && k < n - 1) k++; const j = (k + 1) % n, f = (t - D[k]) / (D[k + 1] - D[k] || 1); q.push(p[k * 2] + (p[j * 2] - p[k * 2]) * f, p[k * 2 + 1] + (p[j * 2 + 1] - p[k * 2 + 1]) * f); }
     const s = sig / d, r = Math.min(N >> 1, Math.ceil(s * 2.6)), w = [], o = []; let W = 0; for (let i = -r; i <= r; i++) W += w[i + r] = Math.exp(-i * i / (2 * s * s)); for (let i = 0; i < N; i++) { let x = 0, y = 0; for (let j = -r; j <= r; j++) { const c = (i + j + N) % N * 2; x += q[c] * w[j + r]; y += q[c + 1] * w[j + r]; } o.push(x / W, y / W); } return o;

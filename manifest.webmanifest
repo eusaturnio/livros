@@ -1,7 +1,7 @@
 {
-  "name": "Livros: cadernos de desenho", "short_name": "Livros", "lang": "pt-BR", "id": "./", "start_url": "./", "scope": "./",
-  "description": "Cadernos 3D que abrem e folheiam como de verdade, com lápis, cera, tinteiro, aquarela e tesoura.",
-  "display": "standalone", "display_override": ["fullscreen", "standalone"], "orientation": "any", "background_color": "#f7f7fa", "theme_color": "#f7f7fa", "categories": ["graphics", "productivity"],
+  "name": "Livros", "short_name": "Livros", "lang": "pt-BR", "id": "./", "start_url": "./", "scope": "./",
+  "description": "Estante de leitura: EPUB, PDF, MOBI, AZW3, TXT, DOCX, FB2 e CBZ, com livros em 3D, tela cheia, anotações e metas.",
+  "display": "standalone", "display_override": ["standalone"], "orientation": "any", "background_color": "#f7f7fa", "theme_color": "#f7f7fa", "categories": ["books", "productivity"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

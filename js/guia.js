@@ -1,0 +1,14 @@
+/* Livros — livro de boas-vindas: explica o aplicativo e serve para experimentar as anotações. */
+(function () {
+  const F = window.Folha, P = [
+    ['h1', 'Bem-vindo'], 'Esta é a sua estante. Os livros que você adicionar ficam guardados só neste aparelho e abrem mesmo sem internet.', 'Este pequeno guia também é um livro. Folheie, rabisque e cole bilhetes à vontade para experimentar. Quando não precisar mais dele, exclua pela ficha.',
+    ['h1', 'Adicionar livros'], 'Toque no sinal de mais, no alto da tela, ou arraste os arquivos para cá no computador. O aplicativo abre EPUB, PDF, MOBI, AZW3, TXT, DOCX, FB2 e CBZ.', 'Ele lê do arquivo a capa, o autor, a descrição e o gênero. Você pode corrigir tudo antes de guardar e também depois, na ficha do livro.', 'Livros comprados na loja do Kindle costumam ter proteção contra cópia. Esses só abrem no aplicativo da Amazon.',
+    ['h1', 'Folhear'], 'Na estante, deslize para escolher e toque no livro do meio para abrir. Com o livro aberto, arraste para virar as páginas. A barra de baixo leva a qualquer página, e o marcador, no alto, prende uma fita na página em que você está.', 'Toque em uma página para vê-la de perto.',
+    ['h1', 'Anotar como no papel'], 'De perto, escolha uma ferramenta: caneta, lápis, marca-texto, fita adesiva, bilhete ou borracha. Sublinhe, circule, escreva na margem.', 'Para colar uma fita, arraste de um ponto a outro. Para um bilhete, toque onde quer colar e escreva. Toque de novo na mesma ferramenta para ver espessuras e estampas.', 'Sem nenhuma ferramenta escolhida, toque em uma fita ou em um bilhete para mover, girar ou apagar.',
+    ['h1', 'Ler em tela cheia'], 'O botão com quatro cantos tira tudo da frente e deixa só o texto. Toque nas bordas para virar a página e no meio para mostrar os botões.', 'No botão com a letra A você muda o fundo, o brilho, a fonte, o tamanho, o espaçamento e as margens. Selecione um trecho para marcá-lo: a marcação aparece também no livro de papel.',
+    ['h1', 'Metas e pastas'], 'Na tela Início você define quantas páginas ou minutos quer ler por dia e acompanha a semana e o mês. Ao terminar um livro, dê uma nota: os três melhores do ano aparecem ali.', 'Em Quero ler ficam as suas pastas. Em Autores, os livros reunidos por quem escreveu. Em Buscar, você encontra títulos, trechos e as suas anotações.', 'Boa leitura.'
+  ];
+  F.guia = async () => {
+    const blocks = P.map(p => typeof p === 'string' ? { t: 'p', s: p } : { t: p[0], s: p[1] }), b = await F.book.create({ kind: 'texto', fmt: 'Guia', size: 0, title: 'Guia do Livros', author: '', desc: 'Um passeio curto pelo aplicativo. Serve também para experimentar a caneta, a fita e os bilhetes.', year: null, genres: [], lang: 'pt', cover: null, blocks, toc: [], res: new Map() }, null); b.guia = 1; await F.book.save(b);
+  };
+})();
