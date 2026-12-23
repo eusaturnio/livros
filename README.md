@@ -12,7 +12,7 @@ Aplicativo web estático: não há servidor, conta nem etapa de compilação. Li
 
 - **Formatos:** EPUB, PDF, MOBI, AZW3, TXT, DOCX, FB2 e CBZ. Arquivos com proteção contra cópia (DRM) não abrem.
 - **Telas:** Início (lendo, recentes, meta diária, lidos no ano), Estante (3D ou grade, com filtros), Quero ler e pastas, Autores e Buscar.
-- **Anotações:** caneta, lápis, marca-texto, fita adesiva, bilhete, borracha e fita de marcar página.
+- **Anotações:** o lápis marca o texto na própria leitura; na página de papel, caneta, lápis, marca-texto, fita adesiva, bilhete, borracha e fita de marcar página.
 - **Tela cheia:** quatro fundos, brilho, quatro fontes, tamanho, espaçamento, margens, alinhamento, virar páginas ou rolar.
 - **Aparência:** clara, escura ou automática.
 - **Cópia de segurança:** em Ajustes, exporta e importa a biblioteca inteira em um arquivo `.livros`.
@@ -25,7 +25,7 @@ O aplicativo funciona sem internet depois da primeira visita. As consultas exter
 
 O GitHub Pages publica a branch `main` em https://eusaturnio.github.io/livros/: cada envio atualiza o site. Qualquer outra hospedagem de arquivos estáticos com HTTPS serve.
 
-Ao publicar uma alteração, mude o número em `const V = 'livros-17'` no `sw.js`: quem já usa recebe o aviso de versão nova.
+Ao publicar uma alteração, mude o número em `const V = 'livros-18'` no `sw.js`: quem já usa recebe o aviso de versão nova.
 
 Para testar no computador, sirva a pasta (`python3 -m http.server`) e abra `http://localhost:8000`. Abrir o `index.html` com dois cliques não basta para PDF e Kindle.
 
