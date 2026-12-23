@@ -77,6 +77,46 @@
   /* um trecho do livro que leva até ele; também usado no Universo */
   Q.item = (b, x, lim, ir, aqui) => { const [a, m, z] = Q.frase(x, lim), aq = aqui != null && (x.x.pg ? x.p === aqui : Math.abs(x.p - aqui) < 3), c = B.chapter(b, x.p); return el('button', { type: 'button', class: 'cni', disabled: aq, onclick: () => ir(x.p) }, el('span', null, a, el('mark', null, m), z), el('small', null, [aq ? 'Você está aqui' : `Página ${nf(B.pageOf(b, x.p))}`, c?.t].filter(Boolean).join(', '))); };
   Q.cartao = x => el('div', { class: 'cnk' }, el('b', null, x.t), x.d ? el('small', null, x.d) : null, tx(x.e), el('p', { class: 'cnf' }, liga('Ler na Wikipédia', x.u), ', CC BY-SA'));
+  /* ---------- quem é o personagem: um resumo curto da Wikipédia ----------
+     1. o artigo do próprio personagem; 2. a lista de personagens no artigo do livro; 3. a primeira frase do artigo do livro que o cita.
+     Só vale o que for mesmo deste livro (cita o título ou o autor). Se não houver, devolve null: nunca um homônimo. */
+  const pal = s => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean), curto = b => (b.title || '').split(/[:(]/)[0].trim(), ABREV = /(?:^|[\s("“])(?:\p{L}|Mr|Mrs|Ms|Dr|Dra|Sr|Sra|Srta|St|Sta|Sto|cap|pág|vol|séc)\.$/iu;
+  const frases = s => { const r = []; let a = 0; for (const m of s.matchAll(/[.!?…]["”»)]?\s+(?=["“«(]?[\p{Lu}\d])/gu)) { if (ABREV.test(s.slice(a, m.index + 1))) continue; r.push(s.slice(a, m.index + m[0].length).trim()); a = m.index + m[0].length; } if (s.slice(a).trim()) r.push(s.slice(a).trim()); return r; };
+  const breve = (s, n = 3) => { let o = ''; for (const f of frases(s.replace(/\s+/g, ' ').trim()).slice(0, n)) { if (o && o.length + f.length > 480) break; o += (o ? ' ' : '') + f; } return o.length > 700 ? o.slice(0, o.lastIndexOf(' ', 690)) + '…' : o; };
+  const PERS = /personage[mn]|fict[íi]ci/i, TELA = /\b(filme|longa-metragem|miniss[ée]rie|telenovela|televis|epis[óo]dio|[áa]lbum|can[çc][ãa]o|jogo)/i, LIVRO = /\b(romance|livro|novela|conto|obra|pe[çc]a|epopeia|poema|colet[âa]nea|autobiografia|mem[óo]rias)/i;
+  /* procura o nome no texto corrido do artigo do livro */
+  Q.cita = (txt, nome, fora) => {
+    const al = pal(nome), tem = s => { const w = new Set(pal(s)); return al.every(x => w.has(x)); }, l = txt.split('\n').map(x => x.trim()).filter(Boolean), H = /^(={2,6})\s*(.*?)\s*\1$/; let nv = 0, melhor = null;
+    for (let i = 0; i < l.length; i++) {
+      const h = l[i].match(H); if (h) { const n = h[1].length; if (PERS.test(h[2])) { nv = nv || n; continue; } if (nv && n <= nv) nv = 0; if (nv && tem(h[2]) && l[i + 1] && !H.test(l[i + 1])) return { t: h[2], e: breve(l[i + 1]), k: 'lista' }; continue; } if (!nv) continue;
+      const m = l[i].match(/^(.{2,70}?)(?:\s*[:–—]\s|\s+-\s|,\s|\s(?=(?:é|era|foi|são|eram)\s))/u), ini = (m ? m[1] : l[i].length < 60 && !/[.!?]$/.test(l[i]) ? l[i] : '').replace(/^["“'\s]+|["”'\s]+$/g, ''); if (!ini || !tem(ini)) continue; const corpo = m ? l[i] : l[i + 1] && !H.test(l[i + 1]) ? l[i + 1] : ''; if (corpo && (!melhor || pal(ini).length < melhor.n)) melhor = { n: pal(ini).length, t: ini, e: breve(corpo), k: 'lista' };
+    } if (melhor) { delete melhor.n; return melhor; }
+    const sem = s => fora.reduce((x, f) => f ? x.split(f).join(' ') : x, s); let vale = true; for (const x of l) { const h = x.match(H); if (h) { vale = /enredo|sinopse|resumo|hist[óo]ria|trama|argumento|narrativa|parte|volume|livro|cap[íi]tulo/i.test(h[2]); continue; } if (vale && tem(sem(x))) for (const f of frases(x)) if (tem(sem(f))) return { t: nome, e: breve(f, 1), k: 'enredo' }; } return null;
+  };
+  const inteiro = new Map();
+  const quem1 = async (nome, b) => {
+    const h = 'pt.wikipedia.org', tb = curto(b), ft = fold(tb), au = pal(b.author || '').filter(w => w.length > 3), p = { prop: 'extracts|pageprops|description|info', inprop: 'url', exintro: '1', explaintext: '1', exsentences: '3', ppprop: 'disambiguation' }, busca = q => pega(h, { ...p, generator: 'search', gsrsearch: q, gsrlimit: '8', exlimit: '8' }).then(l => l.sort((x, z) => x.index - z.index)), al = pal(nome), url = x => x.fullurl || `https://pt.wikipedia.org/wiki/${encodeURIComponent(x.title.replace(/ /g, '_'))}`;
+    const doAutor = f => au.length && au.filter(w => f.includes(w)).length >= Math.ceil(au.length / 2), ok = x => !x.missing && x.extract && !(x.pageprops && 'disambiguation' in x.pageprops), so = s => s.replace(/["\\]/g, ' ');
+    const [s1, s2, ti] = await Promise.all([busca(so(`${nome} ${tb}`)), busca(`intitle:"${so(nome)}" personagem`), tb ? pega(h, { ...p, titles: tb }) : []]), vistos = new Set();
+    for (const x of [...s2, ...s1]) { if (!ok(x) || vistos.has(x.pageid)) continue; vistos.add(x.pageid); const e = semSom(x.extract).replace(/\s+/g, ' ').trim(), f1 = frases(e)[0], suj = f1.split(/\s(?:é|era|foi|são)\s/)[0], d = x.description || '', tudo = fold(d + ' ' + e); if (TELA.test(d) || /\((?:filme|miniss|s[ée]rie|[áa]lbum|telenovela)/i.test(x.title) || !(PERS.test(d) || PERS.test(f1.slice(suj.length, suj.length + 120)))) continue; /* um nome solto precisa estar no título ou no apelido: “Pádua” não é Maria Capitolina de Pádua */ const w = new Set(pal(x.title + ' ' + (al.length > 1 ? suj : (suj.match(/conhecid[oa][\s\S]*/) || [''])[0]))); if (!al.every(q => w.has(q)) || !(ft.length > 2 && tudo.includes(ft) || doAutor(tudo))) continue; return { t: x.title.replace(/\s*\([^)]*\)$/, ''), d, e: breve(e), u: url(x), k: 'artigo' }; }
+    const ehLivro = x => { if (!ok(x)) return false; const d = x.description || '', e = fold(x.extract), t = fold(x.title); return !TELA.test(d) && !/\((?:filme|miniss|s[ée]rie|[áa]lbum|telenovela)/i.test(x.title) && LIVRO.test(d + ' ' + x.extract.slice(0, 300)) && (t.includes(ft) || e.slice(0, 260).includes(ft)) && (!au.length || doAutor(fold(d) + ' ' + e)); };
+    if (!ft) return null; let o = [...ti, ...s1].find(ehLivro); if (!o && b.author) o = (await busca(so(`${tb} ${b.author}`))).find(ehLivro); if (!o) return null;
+    if (!inteiro.has(o.title)) { inteiro.set(o.title, (await pega(h, { prop: 'extracts', explaintext: '1', titles: o.title }))[0]?.extract || ''); if (inteiro.size > 6) inteiro.delete(inteiro.keys().next().value); } const c = Q.cita(inteiro.get(o.title), nome, [tb, o.title, b.author]); return c && { ...c, d: '', u: url(o), art: o.title };
+  };
+  Q.quem = (nomes, b) => { nomes = [...new Set(nomes.map(Q.limpa).filter(Boolean))]; return memo(`q:${curto(b)}|${b.author || ''}|${nomes.join('/')}`, async () => { for (const n of nomes) { const r = await quem1(n, b); if (r) return r; } return null; }); };
+  /* a parte "Quem é": espera um toque, por causa do spoiler, a não ser que a pessoa tenha terminado o livro ou pedido para ver sempre */
+  Q.quemEl = (nomes, b) => {
+    const s = el('section', { class: 'cnq', 'aria-live': 'polite' }), sempre = () => b.done || b.univ?.wk, marca = v => { b.univ ||= { n: [], tipos: {} }; b.univ.wk = v; F.lib.saveBook(b); }, h = () => el('h3', null, 'Quem é');
+    const espera = () => s.replaceChildren(h(), bt('Ver o resumo da Wikipédia', vai, 'eye'), tx('Pode contar o que você ainda não leu.', 'cnf'));
+    const vai = async () => {
+      s.replaceChildren(h(), tx('Consultando…', 'dim')); try { const v = await Q.quem(nomes, b); if (!s.isConnected) return;
+        const opc = b.done ? '' : (() => { const on = !!b.univ?.wk, a = bt(on ? 'Voltar a esconder os resumos deste livro' : 'Mostrar sempre neste livro', () => { marca(!on); on ? espera() : a.replaceWith(tx('Pronto. Os próximos resumos deste livro aparecem direto.', 'cnf')); }); return a; })();
+        if (!v) return s.replaceChildren(h(), tx('Não encontrei um resumo deste personagem na Wikipédia.', 'dim'), liga('Perguntar ao Google', 'https://www.google.com/search?' + new URLSearchParams({ q: `Quem é ${nomes[0]} no livro ${curto(b)}?` })), opc);
+        s.replaceChildren(h(), el('div', { class: 'cnk' }, el('b', null, v.t), v.d ? el('small', null, v.d) : null, tx(v.e), el('p', { class: 'cnf' }, liga('Wikipédia', v.u), v.k === 'artigo' ? ', CC BY-SA' : `, no artigo “${v.art}”, CC BY-SA`)), opc);
+      } catch (e) { if (s.isConnected) s.replaceChildren(h(), tx(navigator.onLine === false ? 'Você está sem internet.' : 'Não consegui consultar agora.', 'dim'), bt('Tentar de novo', vai)); } };
+    if (sempre()) queueMicrotask(vai); else espera(); if (sempre()) s.append(h()); return s;
+  };
+
   /* o: { termo, livro, lim (posição até onde já leu), aqui, area (retângulo da seleção), raiz, ir(p) } */
   Q.abre = async o => {
     Q.fecha(); const { livro: b, lim } = o, termo = Q.limpa(o.termo), idi = /^[a-z]{2}/.exec((b.lang || 'pt').toLowerCase())?.[0] || 'pt', cb = el('div', { class: 'cnc' }), me = cx = el('div', { id: 'cons', role: 'dialog', 'aria-label': `Consultar ${termo}`, tabindex: '-1' }, el('div', { class: 'cnh' }, el('h2', null, termo), F.btn('x', 'Fechar', Q.fecha)), cb);
@@ -99,7 +139,7 @@
     const cartao = Q.cartao;
     const enci = () => { const s = el('section', null, el('h3', null, 'Wikipédia')); rede(s, () => Q.wiki(termo, b), v => { const r = v.bons.slice(0, 1).map(cartao), out = v.bons.slice(1, 4); if (out.length) { const d = el('div', { class: 'cnl' }, el('h4', null, 'Pode ser também'), ...out.map(x => bt(x.d ? `${x.t}: ${x.d}` : x.t, e => e.currentTarget.replaceWith(cartao(x))))); r.push(d); } if (!r.length) r.push(tx(v.obra.length ? 'Só encontrei artigos sobre livros, filmes ou personagens.' : 'Não encontrei um artigo com este nome.', 'dim')); if (v.obra.length) { const m = bt(v.obra.length > 1 ? `Mostrar ${v.obra.length} artigos sobre obras (pode ter spoiler)` : 'Mostrar o artigo sobre uma obra (pode ter spoiler)', () => m.replaceWith(...v.obra.map(cartao)), 'eye'); r.push(m); } if (!v.bons.length && !v.obra.length) r.push(google()); return r; }); return s; };
     const pede = (t, f, i) => { const a = bt(t, () => { const s = f(); a.replaceWith(s); s.scrollIntoView({ block: 'nearest' }); }, i); return a; };
-    cb.append(...(nome ? [livro(), pede('Procurar na Wikipédia', enci, 'search'), pede('Ver no dicionário', dicio, 'book')] : [dicio(), todas.length ? livro() : '', pede('Procurar na Wikipédia', enci, 'search')]), tx(nome ? 'Nada vai para a internet até você pedir, e então só esta palavra.' : 'Só esta palavra vai para a internet.', 'cnf')); lugar();
+    cb.append(...(nome ? [Q.quemEl([termo], b), livro(), pede('Procurar como lugar ou pessoa real', enci, 'search'), pede('Ver no dicionário', dicio, 'book')] : [dicio(), todas.length ? livro() : '', pede('Procurar na Wikipédia', enci, 'search')]), tx(nome ? 'Para a internet vão só este nome e o título do livro.' : 'Só esta palavra vai para a internet.', 'cnf')); lugar();
   };
   addEventListener('resize', () => cx && Q.fecha());
 })();
