@@ -14,6 +14,11 @@
   /* ---------- duas abas gravando a mesma biblioteca ---------- */
   const guard = () => { if (!navigator.locks) return; navigator.locks.request('livros-biblioteca', { ifAvailable: true }, k => { if (k) return new Promise(() => { }); const box = F.el('div', { id: 'dup', role: 'alertdialog', 'aria-label': 'Livros aberto em outra aba' }, F.el('div', null, F.el('h2', null, 'O Livros já está aberto em outra aba'), F.el('p', null, 'Usar as duas ao mesmo tempo pode apagar anotações. Feche a outra aba e continue por aqui.'), F.el('button', { type: 'button', class: 'big', onclick: () => location.reload() }, 'Já fechei, continuar'), F.el('button', { type: 'button', class: 'lk', onclick: () => box.remove() }, 'Só consultar'))); document.body.append(box); }).catch(() => { }); };
 
+  /* ---------- pedir ao navegador para não apagar os livros quando faltar espaço ---------- */
+  W.proteger = async () => { try { if (L.books.length > 1 && navigator.storage?.persist && !await navigator.storage.persisted()) await navigator.storage.persist(); } catch (e) { } };
+  /* ---------- teclado do celular: as janelas ficam acima dele ---------- */
+  const vv = window.visualViewport; if (vv) { const f = () => { const k = Math.abs(vv.scale - 1) < .05 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0, on = k > 90; document.documentElement.style.setProperty('--kb', on ? k + 'px' : '0px'); document.body.classList.toggle('kb', on); }; vv.addEventListener('resize', f); vv.addEventListener('scroll', f); }
+
   /* ---------- instalar e uso sem internet ---------- */
   let ask = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; }); addEventListener('appinstalled', () => { ask = null; F.toast('Livros instalado. Abra pelo ícone, mesmo sem internet.'); });
   W.canInstall = () => http && !alone() && (!!ask || ios); W.install = async () => { if (ask) { const a = ask; ask = null; a.prompt(); await a.userChoice.catch(() => { }); } else F.toast('No Safari: toque em Compartilhar e depois em Adicionar à Tela de Início.'); };
@@ -22,5 +27,5 @@
     navigator.serviceWorker.register('sw.js').then(r => { const wait = w => F.toast('Há uma versão nova do Livros.', 'Atualizar', async () => { await F.edit.save(); w.postMessage('agora'); }); if (r.waiting && had) wait(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && had) wait(w); }); }); }).catch(() => { });
     let re = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !re) { re = true; location.reload(); } });
   };
-  W.start = () => { guard(); worker(); W.track(); };
+  W.start = () => { guard(); worker(); W.track(); W.proteger(); };
 })();
