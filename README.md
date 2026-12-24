@@ -32,7 +32,7 @@ Opcional, no botão da nuvem no Início ou em Ajustes. Salva os livros na pasta 
 
 O GitHub Pages publica a branch `main` em https://eusaturnio.github.io/livros/: cada envio atualiza o site. Qualquer outra hospedagem de arquivos estáticos com HTTPS serve.
 
-Ao publicar uma alteração, mude o número em `const V = 'livros-34'` no `sw.js`: quem já usa recebe o aviso de versão nova.
+Ao publicar uma alteração, mude o número em `const V = 'livros-35'` no `sw.js`: quem já usa recebe o aviso de versão nova.
 
 Para testar no computador, sirva a pasta (`python3 -m http.server`) e abra `http://localhost:8000`. Abrir o `index.html` com dois cliques não basta para PDF e Kindle.
 
@@ -49,7 +49,7 @@ Para testar no computador, sirva a pasta (`python3 -m http.server`) e abra `http
 | `js/reader.js` | Leitura em tela cheia |
 | `js/conforto.js` | Conforto de leitura: recursos (com identificador e plano), preferências próprias, efeitos e painel |
 | `js/consulta.js` | Consultar uma palavra: trechos do livro sem spoiler, Wikcionário e Wikipédia |
-| `js/audio.js` | Audiolivro por links do YouTube e sincronia com o texto |
+| `js/audio.js` | Audiolivro: arquivos de áudio, links diretos e vídeos do YouTube |
 | `js/voz.js` | Ouvir o livro |
 | `js/exporta.js` | Marcações em texto e PDF |
 | `js/editor.js`, `js/render.js`, `js/brushes.js`, `js/tray.js` | Anotações |

@@ -22,6 +22,8 @@
   const thaw = r => { if (r && r.buf) { r = { id: r.id, blob: new Blob([r.buf], { type: r.type }) }; } return r; };
   DB.get = (s, id) => run(s, 'readonly', (o, m) => m ? m.get(id) : o.get(id)).then(thaw);
   DB.all = s => run(s, 'readonly', (o, m) => m ? [...m.values()] : o.getAll()).then(a => a.map(thaw));
+  /* áudio é grande demais para passar pela memória: vai como arquivo, do jeito que está */
+  DB.bruto = async (s, v) => { if (F.soLer) return; try { await run(s, 'readwrite', (o, m) => { m ? m.set(v.id, v) : o.put(v); }); avisa(s, v.id); } catch (e) { if (e?.name === 'QuotaExceededError') throw e; await DB.put(s, v); } };
   DB.put = async (s, v) => { if (v.blob instanceof Blob && (s === 'thumbs' || s === 'blobs' || s === 'files')) v = { id: v.id, type: v.blob.type, buf: await v.blob.arrayBuffer() }; return put(s, v); };
   /* "Só consultar", com o Livros aberto em outra aba: esta aba não grava nada */
   F.soLer = false;
@@ -78,7 +80,7 @@
     const partes = [], tipos = {}; let buf = [], n = 0, erro = null; const solta = () => { if (buf.length) partes.push(new Blob(buf)); buf = []; n = 0; };
     const z = new fflate.Zip((e, c) => { if (e) erro = e; else { buf.push(c); n += c.length; if (n > 4e6) solta(); } }), poe = (nome, u) => { const f = new fflate.ZipPassThrough(nome); z.add(f); f.push(u, true); if (erro) throw erro; };
     poe('livros.json', enc({ formato: 'livros', versao: 2, data: new Date().toISOString(), livros: so ? [await DB.get('books', so)] : await DB.all('books'), paginas: so ? await DB.allOf('pages', so) : await DB.all('pages'), kv: so ? {} : Object.fromEntries(await Promise.all(KV.map(async k => [k, await DB.kv(k)]))) }));
-    const l = []; for (const s of ['docs', 'blobs', 'files']) for (const id of so ? s === 'docs' ? [so] : await DB.keys(s, so) : await DB.ids(s)) l.push([s, id]);
+    const l = []; for (const s of ['docs', 'blobs', 'files']) for (const id of so ? s === 'docs' ? [so] : await DB.keys(s, so) : await DB.ids(s)) if (!id.includes(':audio-')) l.push([s, id]);
     for (const [i, [s, id]] of l.entries()) { const r = await DB.get(s, id); if (!r) continue; if (s === 'docs') poe('textos/' + id + '.json', enc(r)); else { poe(s + '/' + encodeURIComponent(id), new Uint8Array(await r.blob.arrayBuffer())); tipos[s + '/' + id] = r.blob.type; } if (i % 8 === 0) passo?.(i / l.length); }
     poe('tipos.json', enc(tipos)); z.end(); if (erro) throw erro; solta(); return new Blob(partes, { type: 'application/zip' });
   };

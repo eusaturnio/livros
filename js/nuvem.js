@@ -13,7 +13,7 @@
 
   /* ---------- juntar: b = como estava, l = aqui, r = no Drive ---------- */
   const canon = N.canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v) ?? '';
-  const ig = (a, b) => a === b || canon(a) === canon(b), obj = x => !!x && typeof x === 'object' && !Array.isArray(x), CONJ = new Set(['marks', 'fitas', 'reads', 'pastas', 'genres', 'n', 'tg', 'items', 'paginas', 'pts']), INTEIRO = new Set(['cover', 'pub', 'gb', 'r', 'at']);
+  const ig = (a, b) => a === b || canon(a) === canon(b), obj = x => !!x && typeof x === 'object' && !Array.isArray(x), CONJ = new Set(['marks', 'fitas', 'reads', 'pastas', 'genres', 'n', 'tg', 'items', 'paginas']), INTEIRO = new Set(['cover', 'pub', 'gb', 'r', 'at']);
   const m3 = N.m3 = (b, l, r, k) => {
     if (ig(l, r) || ig(r, b)) return l; if (ig(l, b)) return r; if (Array.isArray(l) && Array.isArray(r) && CONJ.has(k)) return conj(Array.isArray(b) ? b : [], l, r);
     if (obj(l) && obj(r) && !INTEIRO.has(k)) { const o = {}, q = obj(b) ? b : {}; for (const x of new Set([...Object.keys(l), ...Object.keys(r)])) { const v = m3(q[x], l[x], r[x], x); if (v !== undefined) o[x] = v; } return o; } return l === undefined ? r : l;
@@ -35,7 +35,7 @@
   /* ---------- o que há neste aparelho ---------- */
   const limpo = b => { const { pages, ...r } = b; return JSON.parse(JSON.stringify(r)); }, dados = async b => ({ livro: limpo(b), paginas: JSON.parse(JSON.stringify(await DB.allOf('pages', b.id))) });
   const meus = async () => (await DB.all('books')).filter(b => b.fmt !== 'Guia'), biblioteca = async () => JSON.parse(JSON.stringify({ apagados: await K.conf('apagados') || {}, pastas: await DB.kv('pastas') || [], metas: await DB.kv('metas') || null, cores: await DB.kv('cores') || null, dias: semPg(await DB.kv('dias')) }));
-  const idsDe = async id => [...(await DB.keys('blobs', id)).map(x => 'blobs/' + x), ...(await DB.keys('files', id)).map(x => 'files/' + x)].sort(), assina = async (b, ids) => (await K.sha(K.utf([...ids, b.rico || 0, b.orig ? 1 : 0].join('|')))).slice(0, 20);
+  const idsDe = async id => [...(await DB.keys('blobs', id)).map(x => 'blobs/' + x), ...(await DB.keys('files', id)).filter(x => !x.includes(':audio-')).map(x => 'files/' + x)].sort(), assina = async (b, ids) => (await K.sha(K.utf([...ids, b.rico || 0, b.orig ? 1 : 0].join('|')))).slice(0, 20);
   let recs = {}; const guarda = () => K.conf('recs', recs), base = (k, v) => K.conf('base:' + k, v);
   const difere = async b => !recs['b:' + b.id] || recs['b:' + b.id].pend || !ig(await dados(b), await base('b:' + b.id)), falta = async b => !recs['c:' + b.id] || recs['c:' + b.id].pend || recs['c:' + b.id].sig !== await assina(b, await idsDe(b.id));
   N.conta = async () => { let n = 0; for (const b of await meus()) if (await difere(b) || await falta(b)) n++; if (recs.l && !ig(await biblioteca(), await base('l'))) n = Math.max(n, 1); return N.pend = n; };
@@ -80,7 +80,7 @@
       for (const k of LUGAR) v.livro[k] = x.livro[k]; Object.assign(v.livro, { opened: Math.max(a.opened || 0, o.opened || 0), added: Math.min(a.added, o.added), dig: a.dig, cover: a.cover });
       /* a capa de quem leu mais, se for outra */
       const c1 = guia && await DB.get('blobs', o.cover.img), c0 = guia && await DB.get('blobs', a.cover.img), troca = c1 && c0 && c1.blob.size !== c0.blob.size && a.id + ':capa-' + o.id; vivo(); calado = true;
-      try { if (troca) { await DB.put('blobs', { id: troca, blob: c1.blob }); v.livro.cover = { ...o.cover, img: troca }; } await K.conf('apagados', { ...await K.conf('apagados'), [o.id]: antigos[o.id] || { t: o.title, em: Date.now(), junto: a.id } }); await aplica(v.livro, v.paginas); L.books = L.books.filter(q => q.id !== o.id); await B.remove(o); if (troca) await DB.del('blobs', a.cover.img); } finally { calado = false; } feito = v.livro;
+      try { /* os arquivos de áudio deste aparelho acompanham o livro que fica */ if (v.livro.audio) v.livro.audio = { ...v.livro.audio, l: v.livro.audio.l.map(q => q.k === 'arq' ? { ...q, v: q.v.replace(o.id + ':', a.id + ':') } : q), ...(v.livro.audio.at ? { at: { ...v.livro.audio.at, v: v.livro.audio.at.v.replace(o.id + ':', a.id + ':') } } : {}) }; for (const k of await DB.keys('files', o.id)) if (k.includes(':audio-') && v.livro.audio?.l.some(q => q.v === k.replace(o.id + ':', a.id + ':'))) await DB.bruto('files', { id: k.replace(o.id + ':', a.id + ':'), blob: (await DB.get('files', k)).blob }); if (troca) { await DB.put('blobs', { id: troca, blob: c1.blob }); v.livro.cover = { ...o.cover, img: troca }; } await K.conf('apagados', { ...await K.conf('apagados'), [o.id]: antigos[o.id] || { t: o.title, em: Date.now(), junto: a.id } }); await aplica(v.livro, v.paginas); L.books = L.books.filter(q => q.id !== o.id); await B.remove(o); if (troca) await DB.del('blobs', a.cover.img); } finally { calado = false; } feito = v.livro;
     } return feito;
   };
 
