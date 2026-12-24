@@ -97,7 +97,7 @@
   /* mesmo livro aqui e na cópia: nada do que está aqui se perde. Marcações, notas, leituras e pastas se somam; o ponto da leitura é o mais recente */
   F.juntaLivro = (a, c) => {
     const r = { ...a }, un = (x, y) => [...new Set([...(x || []), ...(y || [])])], igual = a.kind === c.kind && a.len === c.len && a.n === c.n;
-    r.reads = un(a.reads, c.reads).sort((x, y) => x - y); r.pastas = un(a.pastas, c.pastas); r.nota = a.nota || c.nota; for (const k of ['author', 'desc', 'year', 'isbn', 'pub', 'gb']) r[k] = a[k] || c[k]; if (!a.genres?.length) r.genres = c.genres || [];
+    r.reads = un(a.reads, c.reads).sort((x, y) => x - y); r.pastas = un(a.pastas, c.pastas); r.nota = a.nota || c.nota; for (const k of ['author', 'desc', 'year', 'isbn', 'pub', 'gb', 'audio']) r[k] = a[k] || c[k]; if (!a.genres?.length) r.genres = c.genres || [];
     if (c.univ?.n?.length) { const t = new Set((a.univ?.n || []).map(x => JSON.stringify(x))); r.univ = { ...c.univ, ...a.univ, n: [...(a.univ?.n || []), ...c.univ.n.filter(x => !t.has(JSON.stringify(x)))] }; }
     if (!igual) return r; r.fitas = un(a.fitas, c.fitas).sort((x, y) => x - y); if ((c.opened || 0) > (a.opened || 0)) { r.pos = c.pos; r.started = c.started; r.done = c.done; r.opened = c.opened; } else if (r.reads.length && !r.started) r.done = true;
     r.marks = (a.marks || []).map(m => ({ ...m }));

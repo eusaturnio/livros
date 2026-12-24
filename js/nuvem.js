@@ -13,7 +13,7 @@
 
   /* ---------- juntar: b = como estava, l = aqui, r = no Drive ---------- */
   const canon = N.canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v) ?? '';
-  const ig = (a, b) => a === b || canon(a) === canon(b), obj = x => !!x && typeof x === 'object' && !Array.isArray(x), CONJ = new Set(['marks', 'fitas', 'reads', 'pastas', 'genres', 'n', 'tg', 'items', 'paginas']), INTEIRO = new Set(['cover', 'pub', 'gb', 'r']);
+  const ig = (a, b) => a === b || canon(a) === canon(b), obj = x => !!x && typeof x === 'object' && !Array.isArray(x), CONJ = new Set(['marks', 'fitas', 'reads', 'pastas', 'genres', 'n', 'tg', 'items', 'paginas', 'pts']), INTEIRO = new Set(['cover', 'pub', 'gb', 'r', 'at']);
   const m3 = N.m3 = (b, l, r, k) => {
     if (ig(l, r) || ig(r, b)) return l; if (ig(l, b)) return r; if (Array.isArray(l) && Array.isArray(r) && CONJ.has(k)) return conj(Array.isArray(b) ? b : [], l, r);
     if (obj(l) && obj(r) && !INTEIRO.has(k)) { const o = {}, q = obj(b) ? b : {}; for (const x of new Set([...Object.keys(l), ...Object.keys(r)])) { const v = m3(q[x], l[x], r[x], x); if (v !== undefined) o[x] = v; } return o; } return l === undefined ? r : l;
@@ -23,7 +23,7 @@
   const LUGAR = ['pos', 'started', 'done', 'opened'], FOLHA = ['lay', 'st', 'lv', 'len', 'toc'];
   N.junta = (base, a, c) => {                                                  // a, c: { livro, paginas }
     c = JSON.parse(JSON.stringify(c)); const x = a.livro, y = c.livro; let v; if (base) { v = { ...m3(base.livro, x, y) }; const so = (ks, o) => { for (const k of ks) if (o[k] === undefined) delete v[k]; else v[k] = o[k]; }, mudou = (ks, o) => ks.some(k => !ig(o[k], base.livro[k]));
-      if (mudou(LUGAR, x) && mudou(LUGAR, y)) so(LUGAR, (y.opened || 0) > (x.opened || 0) ? y : x); so(FOLHA, mudou(FOLHA, x) ? x : y); } else v = F.juntaLivro(x, y);
+      if (mudou(LUGAR, x) && mudou(LUGAR, y)) so(LUGAR, (y.opened || 0) > (x.opened || 0) ? y : x); so(FOLHA, mudou(FOLHA, x) ? x : y); if (v.audio && x.audio?.at && y.audio?.at) v.audio = { ...v.audio, at: y.audio.at.em > x.audio.at.em ? y.audio.at : x.audio.at }; } else v = F.juntaLivro(x, y);
     /* duas marcações da mesma cor no mesmo trecho, uma de cada aparelho: fica uma, com as notas das duas */
     const ids = new Set((x.marks || []).map(m => m.id)), out = [], de = (v.marks || []).map(m => ({ ...m })), daqui = de.filter(m => ids.has(m.id)); for (const m of de) { const q = !ids.has(m.id) && daqui.find(p => F.cruza(p, m)); if (!q) out.push(m); else if (m.nt && !(q.nt || '').includes(m.nt)) q.nt = q.nt ? q.nt + '\n' + m.nt : m.nt; } v.marks = out; v.fitas = [...(v.fitas || [])].sort((p, q) => p - q); v.reads = [...(v.reads || [])].sort((p, q) => p - q);
     return { livro: v, paginas: conj(base?.paginas || [], a.paginas, c.paginas).filter(p => p.items?.length) };

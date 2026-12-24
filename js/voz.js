@@ -26,7 +26,7 @@
   V.pausa = p => { if (!V.on || parada === p) return; parada = p; desenha(); if (p) { vez++; sy.cancel(); } else fala(); };
   V.para = () => { if (!V.on) return; V.on = false; vez++; sy.cancel(); limpa(); bar?.remove(); camada?.remove(); bar = camada = null; l = []; };
   V.abre = async p => {
-    R = F.reader; if (!V.tem() || !R.on) return; F.conforto.parar(); V.para(); /* o primeiro som precisa sair no próprio toque */ sy.cancel(); sy.speak(new SpeechSynthesisUtterance(' ')); if (R.imagem() && !R.texto()) await R.modoTexto(true); if (R.imagem() && !R.texto()) return;
+    R = F.reader; if (!V.tem() || !R.on) return; F.conforto.parar(); F.audio?.para(); V.para(); /* o primeiro som precisa sair no próprio toque */ sy.cancel(); sy.speak(new SpeechSynthesisUtterance(' ')); if (R.imagem() && !R.texto()) await R.modoTexto(true); if (R.imagem() && !R.texto()) return;
     root = $('#ler'); V.on = true; parada = false; vazias = 0; root.append(camada = el('div', { id: 'lvz', 'aria-hidden': 'true' }), bar = el('div', { id: 'vzbar', role: 'toolbar', 'aria-label': 'Ouvir o livro' })); desenha(); await junta(p ?? R.aqui()); fala();
   };
   /* a pessoa virou a página: a voz recomeça de onde ela parou para olhar */
