@@ -117,7 +117,7 @@
   /* ---------- início ---------- */
   (async () => {
     gl = $('#gl'); await DB.open(); await F.fonts(); S.ok = S.init(gl); if (!S.ok) gl.classList.add('off'); await F.theme.init(); L.mount($('#ui')); L.mountBook($('#ui')); E.mount($('#ed')); mountEd($('#ed')); await T.load(); T.mount($('#ed')); sceneInput(); S.onFrame = L.focusChanged;
-    const f = await DB.kv('filtros'); if (f) { L.fo.ord = f.ord || L.fo.ord; L.view = f.view === 'grid' ? 'grid' : 'row'; } S.view = 'row'; if (!await DB.kv('visto')) { try { $('#load').textContent = 'Preparando a sua estante…'; await F.guia?.(); await DB.kv('visto', 1); } catch (e) { console.error(e); } }
+    await B.cores(); const f = await DB.kv('filtros'); if (f) { L.fo.ord = f.ord || L.fo.ord; L.view = f.view === 'grid' ? 'grid' : 'row'; } S.view = 'row'; if (!await DB.kv('visto')) { try { $('#load').textContent = 'Preparando a sua estante…'; await F.guia?.(); await DB.kv('visto', 1); } catch (e) { console.error(e); } }
     await L.reload(); setTimeout(() => F.online.fill(), 4000); mode('library'); L.sync(); const i0 = S.books.reduce((m, b, i, a) => b.opened > a[m].opened ? i : m, 0); S.scroll = S.target = S.books.length ? i0 : 0; L.paint(); $('#load').remove(); if (!DB.persistent()) F.toast('Este navegador bloqueou o armazenamento: os livros somem ao fechar a página.'); navigator.storage?.persist?.().catch(() => { }); F.ready = true; F.web?.start();
   })();
 })();
