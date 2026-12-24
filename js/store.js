@@ -69,14 +69,14 @@
   /* ---------- cópia de segurança: um único arquivo .livros (zip) com livros, notas, metas e anotações ---------- */
   const enc = o => new TextEncoder().encode(JSON.stringify(o)), dec = u => JSON.parse(new TextDecoder().decode(u)), KV = ['pastas', 'metas', 'leitura', 'conforto', 'dias', 'cores'];
   F.exportLib = async () => {
-    const z = {}, types = {}; z['livros.json'] = enc({ formato: 'livros', versao: 2, data: new Date().toISOString(), livros: await DB.all('books'), paginas: await DB.all('pages'), kv: Object.fromEntries(await Promise.all(KV.map(async k => [k, await DB.kv(k)]))), universos: (await DB.all('kv')).filter(x => x.id.startsWith('uni:')) });
+    const z = {}, types = {}; z['livros.json'] = enc({ formato: 'livros', versao: 2, data: new Date().toISOString(), livros: await DB.all('books'), paginas: await DB.all('pages'), kv: Object.fromEntries(await Promise.all(KV.map(async k => [k, await DB.kv(k)]))) });
     for (const d of await DB.all('docs')) z['textos/' + d.id + '.json'] = enc(d); for (const s of ['blobs', 'files']) for (const r of await DB.all(s)) { z[s + '/' + encodeURIComponent(r.id)] = new Uint8Array(await r.blob.arrayBuffer()); types[s + '/' + r.id] = r.blob.type; }
     z['tipos.json'] = enc(types); return new Blob([fflate.zipSync(z, { level: 0 })], { type: 'application/zip' });
   };
   F.importLib = async file => {
     let z, d; try { z = fflate.unzipSync(new Uint8Array(await file.arrayBuffer())); d = dec(z['livros.json']); } catch (e) { throw new Error('Este arquivo não é uma cópia de segurança do Livros.'); } if (d.formato !== 'livros' || !Array.isArray(d.livros)) throw new Error('Este arquivo não é uma cópia de segurança do Livros.'); const types = z['tipos.json'] ? dec(z['tipos.json']) : {};
     for (const k in z) { if (/^textos\//.test(k)) await DB.put('docs', dec(z[k])); const m = /^(blobs|files)\/(.+)$/.exec(k); if (m) { const id = decodeURIComponent(m[2]); await DB.put(m[1], { id, blob: new Blob([z[k]], { type: types[m[1] + '/' + id] || '' }) }); F.dropBlob(id); } }
-    /* pesquisas já feitas voltam junto; se as duas existem, fica a mais completa */ const peso = v => Object.keys(v?.cats || {}).length * 100 + Object.keys(v?.fundo || {}).length; for (const u of d.universos || []) if (/^uni:/.test(u?.id || '') && u.v && peso(u.v) >= peso(await DB.kv(u.id))) await DB.kv(u.id, u.v); F.ia?.esquece(); for (const p of d.paginas || []) await DB.put('pages', p); for (const b of d.livros) await DB.put('books', b);
+    for (const p of d.paginas || []) await DB.put('pages', p); for (const b of d.livros) await DB.put('books', b);
     const dias = { ...(d.kv?.dias || {}) }, mine = await DB.kv('dias') || {}; for (const k in mine) if (!dias[k] || mine[k].min > dias[k].min) dias[k] = mine[k]; await DB.kv('dias', dias); const pa = await DB.kv('pastas') || [], ids = new Set(pa.map(p => p.id)); await DB.kv('pastas', [...pa, ...(d.kv?.pastas || []).filter(p => !ids.has(p.id))]); for (const k of ['metas', 'leitura', 'conforto', 'cores']) if (d.kv?.[k]) await DB.kv(k, d.kv[k]); if (d.kv?.leitura && !d.kv.conforto?.base) { const c = d.kv.conforto || await DB.kv('conforto'); if (c) await DB.kv('conforto', { ...c, base: 0 }); } return d.livros.length;
   };
 })();

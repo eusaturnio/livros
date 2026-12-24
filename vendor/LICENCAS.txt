@@ -955,5 +955,3 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ======================================================================
 Literata, Lora e Lexend (arquivos variáveis): mesma licença SIL Open Font License 1.1 das versões acima. Origem: pacotes @fontsource-variable.
-
-Lista de lugares (js/lugares.js): Unicode CLDR (Unicode License v3) e GeoNames, https://www.geonames.org (CC BY 4.0), com acréscimos e seleção próprios.
