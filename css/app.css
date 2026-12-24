@@ -316,3 +316,6 @@ body>#aud{position:fixed;z-index:31;left:0;right:0;bottom:0;box-shadow:0 -1px 0 
 /* com "Reduzir movimento", a letra não pode mudar um instante depois de as páginas serem contadas */
 @media(prefers-reduced-motion:reduce){#ler :is(#lbox,.lbox),#ler :is(#ltx,.ltx),#ler :is(#ltx,.ltx) *{transition-duration:0s!important}}
 @media(max-width:374px){body>#aud.video{padding-left:6px;padding-right:6px;gap:6px}#aud.video .au2{gap:0}}
+
+/* ---------- aviso de versão nova ---------- */
+#nova{position:fixed;z-index:36;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:12px;padding:10px 6px 10px 18px;border-radius:24px;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--linha),0 12px 36px #0003}#nova>div{display:grid;min-width:0}#nova b{font-size:15px;line-height:20px}#nova span{font-size:13px;line-height:18px;color:var(--dim)}#nova .bt{flex:none;min-height:44px}#nova .ib{flex:none;margin-left:-8px}

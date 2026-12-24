@@ -24,8 +24,16 @@
   W.canInstall = () => http && !alone() && (!!ask || ios); W.install = async () => { if (ask) { const a = ask; ask = null; a.prompt(); await a.userChoice.catch(() => { }); } else F.toast('No Safari: toque em Compartilhar e depois em Adicionar à Tela de Início.'); };
   const worker = () => {
     if (!http || !('serviceWorker' in navigator)) return; const had = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').then(r => { const wait = w => F.toast('Há uma versão nova do Livros.', 'Atualizar', async () => { await F.edit.save(); w.postMessage('agora'); }); if (r.waiting && had) wait(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && had) wait(w); }); }); }).catch(() => { });
+    /* procura ao abrir, ao voltar para o aplicativo, quando a internet volta e de tempos em tempos: no celular ele fica aberto por dias */
+    let reg = null, novo = null, caixa = null, calado = 0, ult = 0, tm = 0; const procura = W.procura = async ja => { if (!reg || !ja && Date.now() - ult < 6e4) return !!novo; ult = Date.now(); await reg.update(); if (reg.installing) await new Promise(ok => { const w = reg.installing, f = () => w.state !== 'installing' && ok(); w.addEventListener('statechange', f); f(); }); return !!reg.waiting; };
+    const troca = async e => { const bt = e.currentTarget; bt.disabled = true; bt.textContent = 'Atualizando…'; await F.edit.save().catch(() => { }); const w = reg.waiting || novo; setTimeout(() => location.reload(), 5000); w.postMessage('agora'); };
+    /* o aviso fica até a pessoa responder. Espera fechar o livro ou a janela aberta, para não cortar a leitura nem perder o que está sendo escrito */
+    const avisa = () => { const pode = novo && F.ready && F.mode === 'library' && !A.book && !F.reader?.on && !L.stack.length && Date.now() > calado; if (!pode) { caixa?.remove(); caixa = null; return; } if (caixa) return; caixa = F.el('div', { id: 'nova', role: 'status' }, F.el('div', null, F.el('b', null, 'Versão nova do Livros'), F.el('span', null, 'Leva poucos segundos.')), F.el('button', { type: 'button', class: 'bt pri', onclick: troca }, 'Atualizar'), F.btn('x', 'Agora não', () => { calado = Date.now() + 36e5; avisa(); })); document.body.append(caixa); };
+    const chegou = w => { novo = w; clearInterval(tm); tm = setInterval(avisa, 800); avisa(); };
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; ult = Date.now(); const segue = w => { const f = () => { if (w.state === 'installed' && had) chegou(w); }; w.addEventListener('statechange', f); f(); }; if (r.waiting && had) chegou(r.waiting); if (r.installing) segue(r.installing); r.addEventListener('updatefound', () => segue(r.installing)); }).catch(() => { });
+    const tenta = () => { if (!document.hidden && navigator.onLine !== false) procura().catch(() => { }); }; document.addEventListener('visibilitychange', tenta); addEventListener('focus', tenta); addEventListener('pageshow', tenta); addEventListener('online', tenta); setInterval(tenta, 6e5);
     let re = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !re) { re = true; location.reload(); } });
   };
+  W.versao = async () => { try { return Math.max(0, ...(await caches.keys()).map(k => +(/^livros-(\d+)$/.exec(k) || [])[1] || 0)); } catch (e) { return 0; } };
   W.start = () => { guard(); worker(); W.track(); W.proteger(); setTimeout(() => F.nuvem?.start(), 300); };
 })();

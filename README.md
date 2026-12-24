@@ -32,7 +32,7 @@ Opcional, no botão da nuvem no Início ou em Ajustes. Salva os livros na pasta 
 
 O GitHub Pages publica a branch `main` em https://eusaturnio.github.io/livros/: cada envio atualiza o site. Qualquer outra hospedagem de arquivos estáticos com HTTPS serve.
 
-Ao publicar uma alteração, mude o número em `const V = 'livros-35'` no `sw.js`: quem já usa recebe o aviso de versão nova.
+Ao publicar uma alteração, mude o número em `const V = 'livros-36'` no `sw.js`: quem já usa recebe o aviso de versão nova. Se mudar algo em `vendor/` ou `icons/`, mude também o número de `FIXO`.
 
 Para testar no computador, sirva a pasta (`python3 -m http.server`) e abra `http://localhost:8000`. Abrir o `index.html` com dois cliques não basta para PDF e Kindle.
 
