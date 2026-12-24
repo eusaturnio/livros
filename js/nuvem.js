@@ -67,10 +67,25 @@
   };
   /* põe o livro juntado no banco e no que está na memória, de uma vez */
   const aplica = async (v, paginas) => { const o = L.books.find(q => q.id === v.id), n = JSON.parse(JSON.stringify(v)); if (o) { for (const k of Object.keys(o)) if (k !== 'pages' && !(k in n)) delete o[k]; Object.assign(o, n); B.forget(o.id); B.load(o); } else L.books.push(B.load(n)); await DB.put('books', v); const ps = new Set(paginas.map(p => p.id)); for (const k of await DB.keys('pages', v.id)) if (!ps.has(k)) await DB.del('pages', k); for (const p of paginas) await DB.put('pages', p); await F.bitmap(v.cover.img); };
-  const igualA = (a, r) => a.kind === r.kind && a.fmt !== 'Guia' && (a.len || a.n) && a.len === r.len && a.n === r.n && canon(a.title.trim().toLowerCase()) === canon(r.title.trim().toLowerCase());
+  const semDig = async () => { for (const x of await meus()) if (x.dig == null) { const o = L.books.find(q => q.id === x.id) || x; await B.digital(o); await B.save(o); } };
+  /* livros exatamente iguais, no mesmo formato, viram um só. Fica o de menor identificador, para todos os aparelhos escolherem o mesmo.
+     Vale a leitura mais adiantada; marcações, notas, bilhetes, leituras e pastas dos dois se somam */
+  const longe = b => b.done ? 1e12 : b.started ? b.pos || 0 : -1;
+  const funde = async (pulo, vivo, antigos) => {
+    const g = new Map(); let feito = null; for (const b of await meus()) if (b.dig && !pulo.has(b.id)) g.set(b.dig, [...(g.get(b.dig) || []), b.id]);
+    for (const l of g.values()) for (const id of l.sort().slice(1)) {
+      const a = await DB.get('books', l[0]), o = await DB.get('books', id); if (!a || !o || a.kind !== o.kind || a.len !== o.len || a.n !== o.n) continue; const da = await dados(a), dd = await dados(o), guia = longe(o) > longe(a) || longe(o) === longe(a) && o.added < a.added, [x, y] = guia ? [dd, da] : [da, dd];
+      const ob = B.setPages({ ...o }), ab = B.setPages({ ...a }), levadas = new Map(); for (const p of dd.paginas) { const i = +p.id.split(':')[1], n = canon(a.st) === canon(o.st) ? i : B.spreadOf(B.pageOf(ab, B.posOf(ob, B.first(i)))), k = a.id + ':' + n, q = levadas.get(k); levadas.set(k, q ? { ...q, items: [...q.items, ...p.items] } : { ...p, id: k }); }
+      const v = N.junta(null, { livro: { ...x.livro, id: a.id }, paginas: da.paginas }, { livro: { ...y.livro, id: a.id }, paginas: [...levadas.values()] }); for (const k of FOLHA) if (da.livro[k] === undefined) delete v.livro[k]; else v.livro[k] = da.livro[k];
+      for (const k of LUGAR) v.livro[k] = x.livro[k]; Object.assign(v.livro, { opened: Math.max(a.opened || 0, o.opened || 0), added: Math.min(a.added, o.added), dig: a.dig, cover: a.cover });
+      /* a capa de quem leu mais, se for outra */
+      const c1 = guia && await DB.get('blobs', o.cover.img), c0 = guia && await DB.get('blobs', a.cover.img), troca = c1 && c0 && c1.blob.size !== c0.blob.size && a.id + ':capa-' + o.id; vivo(); calado = true;
+      try { if (troca) { await DB.put('blobs', { id: troca, blob: c1.blob }); v.livro.cover = { ...o.cover, img: troca }; } await K.conf('apagados', { ...await K.conf('apagados'), [o.id]: antigos[o.id] || { t: o.title, em: Date.now(), junto: a.id } }); await aplica(v.livro, v.paginas); L.books = L.books.filter(q => q.id !== o.id); await B.remove(o); if (troca) await DB.del('blobs', a.cover.img); } finally { calado = false; } feito = v.livro;
+    } return feito;
+  };
 
   async function rodada() {
-    if (!N.contaOk) { await conta(); N.contaOk = true; } const [m, some] = await lista(), pode = livre(); let mudou = false, adiou = false, erroLivro = null; const vivo = () => { if (!livre()) throw espera(); };
+    if (!N.contaOk) { await conta(); N.contaOk = true; } const [m, some] = await lista(), pode = livre(); let mudou = false, adiou = false, erroLivro = null; const antigos = {}; await semDig(); const vivo = () => { if (!livre()) throw espera(); };
 
     /* 1. biblioteca: antes de tudo, porque diz o que foi excluído */
     const lj = m.get('l') || [], novoL = lj.some(f => f.headRevisionId !== recs.l?.rev) || lj.length > 1; let bib = await biblioteca();
@@ -78,7 +93,7 @@
     let volta = false; for (const b of await meus()) if (bib.apagados[b.id]) { delete bib.apagados[b.id]; volta = true; } if (volta) await K.conf('apagados', bib.apagados);
     if (novoL && !pode) adiou = true; else if (novoL) {
       const antes = bib.apagados; let bs = await base('l'), ult; for (const f of lj) { const r = await le(f); bib = JSON.parse(JSON.stringify(N.juntaBib(bs, bib, r))); ult = r; } vivo(); calado = true; try {
-        for (const b of await meus()) { if (!bib.apagados[b.id] || antes[b.id]) continue; const bl = await base('b:' + b.id), d = await dados(b), miolo = q => canon([q.livro.marks, q.livro.nota, q.livro.univ, q.livro.fitas, q.paginas]); if (bl && miolo(bl) !== miolo(d)) { delete bib.apagados[b.id]; continue; } vivo(); L.books = L.books.filter(x => x.id !== b.id); await B.remove(b); for (const k of ['b:', 'c:']) { delete recs[k + b.id]; await base(k + b.id, null); } mudou = true; }
+        for (const b of await meus()) { if (!bib.apagados[b.id] || antes[b.id]) continue; const tb = bib.apagados[b.id]; if (tb.junto) { antigos[b.id] = tb; delete bib.apagados[b.id]; continue; } const bl = await base('b:' + b.id), d = await dados(b), miolo = q => canon([q.livro.marks, q.livro.nota, q.livro.univ, q.livro.fitas, q.paginas]); if (bl && miolo(bl) !== miolo(d)) { delete bib.apagados[b.id]; continue; } vivo(); L.books = L.books.filter(x => x.id !== b.id); await B.remove(b); for (const k of ['b:', 'c:']) { delete recs[k + b.id]; await base(k + b.id, null); } mudou = true; }
         await K.conf('apagados', bib.apagados); const pg = await DB.kv('dias') || {}; for (const k in pg) if (pg[k].pg && bib.dias[k]) bib.dias[k] = { ...bib.dias[k], pg: pg[k].pg }; await DB.kv('dias', bib.dias); await DB.kv('pastas', bib.pastas); L.pastas = bib.pastas; if (bib.metas) await DB.kv('metas', bib.metas); if (bib.cores) await B.cores(bib.cores); await ST.load();
       } finally { calado = false; } if (lj.length === 1) await base('l', ult); recs.l = { id: lj[0].id, rev: lj[0].headRevisionId }; await guarda(); mudou = true;
     }
@@ -89,20 +104,19 @@
     const cheg = [...m.keys()].filter(k => k.startsWith('b:') && m.has('c:' + k.slice(2)) && !bib.apagados[k.slice(2)]).map(k => k.slice(2)), aqui = new Map((await meus()).map(b => [b.id, b])), ler = cheg.filter(id => !aqui.has(id) || m.get('b:' + id).some(f => f.headRevisionId !== recs['b:' + id]?.rev) || m.get('c:' + id)[0].headRevisionId !== recs['c:' + id]?.rev), pulo = new Set(ler);
     if (ler.length && !pode) adiou = true; else for (const [i, id] of ler.entries()) {
       try {
-        const cf = m.get('c:' + id)[0], bf = m.get('b:' + id), t = nome(cf.name.replace(/\.livros$/, '')); passo(`Recebendo ${i + 1} de ${ler.length}: ${t}`); let a = await DB.get('books', id), resto = null; const rc = recs['c:' + id];
+        const cf = m.get('c:' + id)[0], bf = m.get('b:' + id), t = nome(cf.name.replace(/\.livros$/, '')); passo(`Recebendo ${i + 1} de ${ler.length}: ${t}`); let a = await DB.get('books', id); const rc = recs['c:' + id];
         const rs = []; for (const f of bf) rs.push(await le(f));
-        /* o mesmo livro, posto na estante separadamente em cada aparelho, vira um só. Se os dois já tinham subido, todos ficam com o de menor identificador */
-        if (!a) for (const x of await meus()) if (igualA(x, rs[0].livro) && !(await DB.keys('pages', x.id)).length && (!recs['b:' + x.id] || !rs[0].paginas.length)) { resto = x; break; }
-        if (resto && recs['b:' + resto.id] && resto.id < id) { let v = await dados(resto); for (const r of rs) v = N.junta(null, v, { ...r, livro: { ...r.livro, id: resto.id } }); vivo(); calado = true; try { const q = { ...await K.conf('apagados'), [id]: { t: rs[0].livro.title, em: Date.now(), junto: 1 } }; await K.conf('apagados', q); await aplica(v.livro, v.paginas); } finally { calado = false; } mudou = true; continue; }
         const quer = !a || cf.headRevisionId !== rc?.rev && cf.appProperties?.sig !== await assina(a, await idsDe(id)); let ab = null; if (quer) { const by = await D.download(cf.id, cf.sha256Checksum), sig0 = a && await assina(a, await idsDe(id)); vivo(); calado = true; try { ab = await F.abreLivro(new Blob([by])); if (a && rc && sig0 === rc.sig) for (const k of await idsDe(id)) if (!ab.ids.includes(k)) await DB.del(k.split('/')[0], k.slice(k.indexOf('/') + 1)); } finally { calado = false; } }
-        a = await DB.get('books', id); let v = a ? await dados(a) : resto ? { livro: { ...limpo(resto), id, cover: rs[0].livro.cover }, paginas: [] } : rs[0]; const bs = a ? await base('b:' + id) : null; if (a || resto) for (const r of rs) v = N.junta(bs, v, r); vivo(); calado = true;
-        try { await aplica(v.livro, v.paginas); if (resto) { L.books = L.books.filter(x => x.id !== resto.id); await B.remove(resto); if (recs['b:' + resto.id]) await K.conf('apagados', { ...await K.conf('apagados'), [resto.id]: { t: resto.title, em: Date.now(), junto: 1 } }); } } finally { calado = false; }
+        a = await DB.get('books', id); let v = a ? await dados(a) : rs[0]; const bs = a ? await base('b:' + id) : null; if (a) for (const r of rs) v = N.junta(bs, v, r); vivo(); calado = true;
+        try { await aplica(v.livro, v.paginas); } finally { calado = false; }
         await base('b:' + id, rs[rs.length - 1]); recs['b:' + id] = { id: bf[0].id, rev: bf[0].headRevisionId, ...(bf.length > 1 ? { pend: 1 } : {}) }; recs['c:' + id] = { id: cf.id, rev: cf.headRevisionId, sig: cf.appProperties?.sig }; await guarda(); mudou = true; pulo.delete(id);
       } catch (e) { if (!e.k || ['auth', 'rede', 'cheio', 'servidor'].includes(e.k)) { if (mudou) pinta(); throw e; } erroLivro = e; }                 // arquivo ruim: fica só ele de fora
     }
+    /* 3. o mesmo livro, posto na estante em mais de um aparelho */
+    if (pode) { await semDig(); vivo(); const f = await funde(pulo, vivo, antigos); if (f) { mudou = true; F.toast(`“${f.title}” estava repetido. Juntei em um só${f.started && !f.done ? `, na página ${B.pageOf(f, f.pos)}` : ''}.`); } }
     if (mudou) pinta();
 
-    /* 3. enviar. Com coisa por receber, só segue o que já existe lá, para não duplicar livros */
+    /* 4. enviar. Com coisa por receber, só segue o que já existe lá, para não duplicar livros */
     const raiz = await pasta(m, 'r', 'Livros', null), dir = await pasta(m, 'd', 'Dados', raiz), agora = await biblioteca();
     if (!(novoL && !pode) && (lj.length !== 1 || !ig(agora, await base('l')))) { await envia(m, 'l', { name: 'biblioteca.json', pai: dir, bytes: embala('livros-biblioteca', agora), mime: JS }); await base('l', agora); }
     for (const id in agora.apagados) { for (const k of ['b:' + id, 'c:' + id]) { if (!(novoL && !pode)) for (const f of m.get(k) || []) await D.trash(f.id); if (recs[k]) { delete recs[k]; await base(k, null); } } } await guarda();
