@@ -27,5 +27,5 @@
     navigator.serviceWorker.register('sw.js').then(r => { const wait = w => F.toast('Há uma versão nova do Livros.', 'Atualizar', async () => { await F.edit.save(); w.postMessage('agora'); }); if (r.waiting && had) wait(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && had) wait(w); }); }); }).catch(() => { });
     let re = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !re) { re = true; location.reload(); } });
   };
-  W.start = () => { guard(); worker(); W.track(); W.proteger(); };
+  W.start = () => { guard(); worker(); W.track(); W.proteger(); setTimeout(() => F.nuvem?.start(), 300); };
 })();

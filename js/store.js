@@ -25,10 +25,11 @@
   DB.put = async (s, v) => { if (v.blob instanceof Blob && (s === 'thumbs' || s === 'blobs' || s === 'files')) v = { id: v.id, type: v.blob.type, buf: await v.blob.arrayBuffer() }; return put(s, v); };
   /* "Só consultar", com o Livros aberto em outra aba: esta aba não grava nada */
   F.soLer = false;
-  const put = (s, v) => F.soLer ? Promise.resolve() : run(s, 'readwrite', (o, m) => { m ? m.set(v.id, v) : o.put(v); }).catch(e => {
+  const avisa = (s, id) => F.emit('gravou', s, id);
+  const put = (s, v) => F.soLer ? Promise.resolve() : run(s, 'readwrite', (o, m) => { m ? m.set(v.id, v) : o.put(v); }).then(() => avisa(s, v.id), e => {
     F.toast(e && e.name === 'QuotaExceededError' ? 'Sem espaço no navegador. Exclua um livro que você já leu e tente de novo.' : 'Não foi possível salvar agora.'); throw e;
   });
-  DB.del = (s, id) => F.soLer ? Promise.resolve() : run(s, 'readwrite', (o, m) => { m ? m.delete(id) : o.delete(id); });
+  DB.del = (s, id) => F.soLer ? Promise.resolve() : run(s, 'readwrite', (o, m) => { m ? m.delete(id) : o.delete(id); }).then(() => avisa(s, id));
   /* tudo o que pertence a um livro tem o identificador dele como prefixo: "livro:chave" */
   const pre = id => IDBKeyRange.bound(id + ':', id + ':\uffff');
   DB.keys = (s, id) => run(s, 'readonly', (o, m) => m ? [...m.keys()].filter(k => k.startsWith(id + ':')) : o.getAllKeys(pre(id)));
@@ -72,11 +73,12 @@
   /* ---------- cópia de segurança: um único arquivo .livros (zip) com livros, notas, metas e anotações ---------- */
   const enc = o => new TextEncoder().encode(JSON.stringify(o)), dec = u => JSON.parse(new TextDecoder().decode(u)), KV = ['pastas', 'metas', 'leitura', 'conforto', 'dias', 'cores'];
   /* o arquivo é montado aos pedaços e lido um registro por vez: a biblioteca inteira nunca fica na memória */
-  F.exportLib = async passo => {
+  /* so: exporta um livro só, sem as preferências */
+  F.exportLib = async (passo, so) => {
     const partes = [], tipos = {}; let buf = [], n = 0, erro = null; const solta = () => { if (buf.length) partes.push(new Blob(buf)); buf = []; n = 0; };
     const z = new fflate.Zip((e, c) => { if (e) erro = e; else { buf.push(c); n += c.length; if (n > 4e6) solta(); } }), poe = (nome, u) => { const f = new fflate.ZipPassThrough(nome); z.add(f); f.push(u, true); if (erro) throw erro; };
-    poe('livros.json', enc({ formato: 'livros', versao: 2, data: new Date().toISOString(), livros: await DB.all('books'), paginas: await DB.all('pages'), kv: Object.fromEntries(await Promise.all(KV.map(async k => [k, await DB.kv(k)]))) }));
-    const l = []; for (const s of ['docs', 'blobs', 'files']) for (const id of await DB.ids(s)) l.push([s, id]);
+    poe('livros.json', enc({ formato: 'livros', versao: 2, data: new Date().toISOString(), livros: so ? [await DB.get('books', so)] : await DB.all('books'), paginas: so ? await DB.allOf('pages', so) : await DB.all('pages'), kv: so ? {} : Object.fromEntries(await Promise.all(KV.map(async k => [k, await DB.kv(k)]))) }));
+    const l = []; for (const s of ['docs', 'blobs', 'files']) for (const id of so ? s === 'docs' ? [so] : await DB.keys(s, so) : await DB.ids(s)) l.push([s, id]);
     for (const [i, [s, id]] of l.entries()) { const r = await DB.get(s, id); if (!r) continue; if (s === 'docs') poe('textos/' + id + '.json', enc(r)); else { poe(s + '/' + encodeURIComponent(id), new Uint8Array(await r.blob.arrayBuffer())); tipos[s + '/' + id] = r.blob.type; } if (i % 8 === 0) passo?.(i / l.length); }
     poe('tipos.json', enc(tipos)); z.end(); if (erro) throw erro; solta(); return new Blob(partes, { type: 'application/zip' });
   };
@@ -86,13 +88,19 @@
     const v = new DataView(await file.slice(fim.getUint32(p + 16, true), fim.getUint32(p + 16, true) + fim.getUint32(p + 12, true)).arrayBuffer()), td = new TextDecoder(), m = new Map(); for (let i = 0; i + 46 <= v.byteLength && v.getUint32(i, true) === 0x02014b50;) { const a = v.getUint16(i + 28, true); m.set(td.decode(new Uint8Array(v.buffer, i + 46, a)), { c: v.getUint16(i + 10, true), n: v.getUint32(i + 20, true), t: v.getUint32(i + 24, true), o: v.getUint32(i + 42, true) }); i += 46 + a + v.getUint16(i + 30, true) + v.getUint16(i + 32, true); }
     return { nomes: [...m.keys()], ler: async nome => { const e = m.get(nome); if (!e) return null; const h = new DataView(await file.slice(e.o, e.o + 30).arrayBuffer()), a = e.o + 30 + h.getUint16(26, true) + h.getUint16(28, true), u = new Uint8Array(await file.slice(a, a + e.n).arrayBuffer()); return e.c ? fflate.inflateSync(u, { out: new Uint8Array(e.t) }) : u; } };
   };
+  /* abre a cópia de um livro só: grava texto, imagens e arquivo, e devolve o que havia nela */
+  F.abreLivro = async file => {
+    const z = await lerZip(file), d = dec(await z.ler('livros.json')), t = await z.ler('tipos.json'), tipos = t ? dec(t) : {}, ids = []; if (d.formato !== 'livros' || d.livros?.length !== 1) throw new Error('livro');
+    for (const k of z.nomes) { const x = /^textos\/(.+)\.json$/.exec(k), m = /^(blobs|files)\/(.+)$/.exec(k); if (x) await DB.put('docs', dec(await z.ler(k))); else if (m) { const id = decodeURIComponent(m[2]); await DB.put(m[1], { id, blob: new Blob([await z.ler(k)], { type: tipos[m[1] + '/' + id] || '' }) }); F.dropBlob(id); ids.push(m[1] + '/' + id); } } return { livro: d.livros[0], ids };
+  };
+  const cruza = F.cruza = (x, y) => (x.f != null) === (y.f != null) && (x.pg || y.pg ? x.pg === y.pg && x.r.some(p => y.r.some(q => Math.abs(p[1] - q[1]) < .004 && p[0] < q[0] + q[2] && q[0] < p[0] + p[2])) : x.a < y.b && y.a < x.b);
   /* mesmo livro aqui e na cópia: nada do que está aqui se perde. Marcações, notas, leituras e pastas se somam; o ponto da leitura é o mais recente */
   F.juntaLivro = (a, c) => {
     const r = { ...a }, un = (x, y) => [...new Set([...(x || []), ...(y || [])])], igual = a.kind === c.kind && a.len === c.len && a.n === c.n;
     r.reads = un(a.reads, c.reads).sort((x, y) => x - y); r.pastas = un(a.pastas, c.pastas); r.nota = a.nota || c.nota; for (const k of ['author', 'desc', 'year', 'isbn', 'pub', 'gb']) r[k] = a[k] || c[k]; if (!a.genres?.length) r.genres = c.genres || [];
     if (c.univ?.n?.length) { const t = new Set((a.univ?.n || []).map(x => JSON.stringify(x))); r.univ = { ...c.univ, ...a.univ, n: [...(a.univ?.n || []), ...c.univ.n.filter(x => !t.has(JSON.stringify(x)))] }; }
     if (!igual) return r; r.fitas = un(a.fitas, c.fitas).sort((x, y) => x - y); if ((c.opened || 0) > (a.opened || 0)) { r.pos = c.pos; r.started = c.started; r.done = c.done; r.opened = c.opened; } else if (r.reads.length && !r.started) r.done = true;
-    const cruza = (x, y) => (x.f != null) === (y.f != null) && (x.pg || y.pg ? x.pg === y.pg && x.r.some(p => y.r.some(q => Math.abs(p[1] - q[1]) < .004 && p[0] < q[0] + q[2] && q[0] < p[0] + p[2])) : x.a < y.b && y.a < x.b); r.marks = (a.marks || []).map(m => ({ ...m }));
+    r.marks = (a.marks || []).map(m => ({ ...m }));
     for (const m of c.marks || []) { const q = r.marks.filter(x => x.id === m.id || cruza(x, m)); if (!q.length) r.marks.push(m); else if (m.nt && !q.some(x => x.nt)) q[0].nt = m.nt; } return r;
   };
   F.importLib = async file => {
