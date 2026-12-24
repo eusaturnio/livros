@@ -10,22 +10,25 @@ Aplicativo web estático: não há servidor, conta nem etapa de compilação. Li
 
 ## O que faz
 
-- **Formatos:** EPUB, PDF, MOBI, AZW3, TXT, DOCX, FB2 e CBZ. Arquivos com proteção contra cópia (DRM) não abrem.
+- **Formatos:** EPUB, PDF, MOBI, AZW3, TXT, DOCX, FB2 e CBZ. Links, notas de rodapé e tabelas do EPUB funcionam na leitura. Arquivos com proteção contra cópia (DRM) não abrem.
+- **Livro sem arquivo:** livros de papel ou que ainda vão ser comprados entram com nota, pastas e progresso.
 - **Telas:** Início (lendo, recentes, meta diária, lidos no ano), Estante (3D ou grade, com filtros), Quero ler e pastas, Autores e Buscar.
+- **Trechos:** segurar uma palavra abre cores, nota, consulta, cópia e voz. As marcações saem em texto ou PDF.
+- **Voz alta:** a voz do aparelho lê o livro. **PDF como texto:** mostra só as palavras, com a letra escolhida.
 - **Anotações:** o lápis marca o texto na própria leitura; na página de papel, caneta, lápis, marca-texto, fita adesiva, bilhete, borracha e fita de marcar página.
 - **Tela cheia:** quatro fundos, brilho, quatro fontes, tamanho, espaçamento, margens, alinhamento, virar páginas ou rolar.
 - **Aparência:** clara, escura ou automática.
-- **Cópia de segurança:** em Ajustes, exporta e importa a biblioteca inteira em um arquivo `.livros`.
+- **Cópia de segurança:** em Ajustes, exporta e importa a biblioteca inteira em um arquivo `.livros`. Importar soma com o que já existe e não apaga nada.
 
 ## Rede
 
-O aplicativo funciona sem internet depois da primeira visita. As consultas externas buscam nota, sinopse, gênero, ano e capa na Apple Livros (Brasil) e no [Open Library](https://openlibrary.org); só o título e o autor são enviados. O Google Livros entra na busca quando se guarda uma chave própria em Ajustes. A busca automática pode ser desligada em Ajustes.
+O aplicativo funciona sem internet depois da primeira visita. As consultas externas buscam nota, sinopse, gênero, ano e capa na Apple Livros (Brasil) e no [Open Library](https://openlibrary.org); são enviados o título e o autor. O Google Livros entra na busca quando se guarda uma chave própria em Ajustes e recebe também o ISBN. **Consultar**, na leitura, envia a palavra ou o nome escolhido ao Wikcionário e à Wikipédia. A voz alta usa a voz do aparelho ou do navegador. A busca automática pode ser desligada em Ajustes.
 
 ## Publicação
 
 O GitHub Pages publica a branch `main` em https://eusaturnio.github.io/livros/: cada envio atualiza o site. Qualquer outra hospedagem de arquivos estáticos com HTTPS serve.
 
-Ao publicar uma alteração, mude o número em `const V = 'livros-30'` no `sw.js`: quem já usa recebe o aviso de versão nova.
+Ao publicar uma alteração, mude o número em `const V = 'livros-31'` no `sw.js`: quem já usa recebe o aviso de versão nova.
 
 Para testar no computador, sirva a pasta (`python3 -m http.server`) e abra `http://localhost:8000`. Abrir o `index.html` com dois cliques não basta para PDF e Kindle.
 
@@ -42,8 +45,11 @@ Para testar no computador, sirva a pasta (`python3 -m http.server`) e abra `http
 | `js/reader.js` | Leitura em tela cheia |
 | `js/conforto.js` | Conforto de leitura: recursos (com identificador e plano), preferências próprias, efeitos e painel |
 | `js/consulta.js` | Consultar uma palavra: trechos do livro sem spoiler, Wikcionário e Wikipédia |
+| `js/voz.js` | Ouvir o livro |
+| `js/exporta.js` | Marcações em texto e PDF |
 | `js/editor.js`, `js/render.js`, `js/brushes.js`, `js/tray.js` | Anotações |
 | `js/stats.js` | Metas e páginas lidas |
 | `js/store.js` | Armazenamento (IndexedDB) e cópia de segurança |
 | `js/theme.js`, `js/guia.js`, `js/web.js`, `sw.js` | Aparência, livro de boas-vindas, instalação e uso sem internet |
+| `testes/` | Testes em celular simulado: `npm i playwright && node testes/testes.cjs` |
 | `vendor/` | Three.js, PDF.js, foliate-js (Kindle), fflate e fontes. Licenças em `vendor/LICENCAS.txt` |

@@ -19,13 +19,13 @@
   /* ---------- abrir e fechar ---------- */
   /* abre direto na leitura em tela cheia */
   A.openBook = async (b, pos) => {
-    if (busy || F.mode !== 'library') return; busy = true;
+    if (B.fisico(b)) return L.pagina(b); if (busy || F.mode !== 'library') return; busy = true;
     try { await B.renew(b); const i = S.books.indexOf(b); if (i >= 0) S.focus(i); A.book = b; F.theme.tint(b); b.opened = Date.now(); A.n = clamp(pos != null ? B.pageOf(b, pos) : b.done || !b.started ? 1 : B.pageOf(b, b.pos), 1, count()); ending = false; mode('book'); if (S.ok) hideGL(); await F.reader.open(false, pos); }
     catch (e) { console.error(e); F.toast('Não consegui abrir este livro.'); if (F.reader.on) await F.reader.close(); A.book = null; F.theme.tint(); mode('library'); L.paint(); }
     busy = false;
   };
   A.openFrom = async (b, pos) => {
-    if (busy) return; L.closeAll(); if (A.book === b) return pos == null ? null : A.goPos(pos); if (A.book) await A.closeBook(true); return A.openBook(b, pos);
+    if (busy) return; if (B.fisico(b)) return L.pagina(b); L.closeAll(); if (A.book === b) return pos == null ? null : A.goPos(pos); if (A.book) await A.closeBook(true); return A.openBook(b, pos);
   };
   A.closeBook = async quick => {
     if (busy || !A.book) return; if (F.mode === 'edit') await A.leave(); if (F.mode !== 'book') return; const b = A.book; if (!quick && !ending && atEnd() && !b.done) { ending = true; return L.theEnd(b); }
@@ -117,7 +117,7 @@
   /* ---------- início ---------- */
   (async () => {
     gl = $('#gl'); await DB.open(); await F.fonts(); S.ok = S.init(gl); if (!S.ok) gl.classList.add('off'); await F.theme.init(); L.mount($('#ui')); L.mountBook($('#ui')); E.mount($('#ed')); mountEd($('#ed')); await T.load(); T.mount($('#ed')); sceneInput(); S.onFrame = L.focusChanged;
-    await B.cores(); /* restos do Universo, que saiu do aplicativo; o que a pessoa escreveu fica nos livros */ try { localStorage.removeItem('livros-gemini'); localStorage.removeItem('livros-servidor'); for (const x of await DB.all('kv')) if (/^uni:|^ia(Uso|Hist)?$/.test(x.id)) await DB.del('kv', x.id); } catch (e) { } const f = await DB.kv('filtros'); if (f) { L.fo.ord = f.ord || L.fo.ord; L.view = f.view === 'grid' ? 'grid' : 'row'; } S.view = 'row'; if (!await DB.kv('visto')) { try { $('#load').textContent = 'Preparando a sua estante…'; await F.guia?.(); await DB.kv('visto', 1); } catch (e) { console.error(e); } }
+    await B.cores(); await F.voz.carrega(); /* restos do Universo, que saiu do aplicativo; o que a pessoa escreveu fica nos livros */ try { localStorage.removeItem('livros-gemini'); localStorage.removeItem('livros-servidor'); for (const x of await DB.all('kv')) if (/^uni:|^ia(Uso|Hist)?$/.test(x.id)) await DB.del('kv', x.id); } catch (e) { } const f = await DB.kv('filtros'); if (f) { L.fo.ord = f.ord || L.fo.ord; L.view = f.view === 'grid' ? 'grid' : 'row'; } S.view = 'row'; if (!await DB.kv('visto')) { try { $('#load').textContent = 'Preparando a sua estante…'; await F.guia?.(); await DB.kv('visto', 1); } catch (e) { console.error(e); } }
     await L.reload(); setTimeout(() => F.online.fill(), 4000); mode('library'); L.sync(); const i0 = S.books.reduce((m, b, i, a) => b.opened > a[m].opened ? i : m, 0); S.scroll = S.target = S.books.length ? i0 : 0; L.paint(); $('#load').remove(); if (!DB.persistent()) F.toast('Este navegador bloqueou o armazenamento: os livros somem ao fechar a página.'); navigator.storage?.persist?.().catch(() => { }); F.ready = true; F.web?.start();
   })();
 })();

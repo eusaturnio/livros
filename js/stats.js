@@ -10,6 +10,8 @@
   S.active = () => { last = Date.now(); }; for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(e, S.active, { passive: true, capture: true });
   /* a página conta quando fica alguns segundos na tela; reler a mesma página no mesmo dia não conta de novo */
   S.see = (b, from, to) => { clearTimeout(timer); timer = setTimeout(() => { if (document.hidden) return; const d = day(), l = (d.pg ||= {})[b.id] ||= []; let ch = false; for (let n = from; n <= to; n++) if (!l.includes(n)) { l.push(n); d.n = (d.n || 0) + 1; ch = true; } if (ch) { save(); check(); } }, S.delay ?? 2600); }; S.stop = () => clearTimeout(timer);
+  /* páginas informadas à mão, em livros sem arquivo */
+  S.soma = (b, from, to) => { const d = day(), l = (d.pg ||= {})[b.id] ||= []; let ch = false; for (let n = from; n <= to; n++) if (!l.includes(n)) { l.push(n); d.n = (d.n || 0) + 1; ch = true; } if (ch) { save(); check(); } };
   setInterval(() => { if (document.hidden || !S.reading?.() || Date.now() - last > 180000) return; day().min += .25; save(); check(); }, 15000);
   S.streak = () => { const m = S.metas, d = new Date(); let n = 0; if (S.of(d) < m[m.u]) d.setDate(d.getDate() - 1); while (S.of(d) >= m[m.u]) { n++; d.setDate(d.getDate() - 1); } return n; };
 })();

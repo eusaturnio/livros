@@ -23,15 +23,18 @@
   DB.get = (s, id) => run(s, 'readonly', (o, m) => m ? m.get(id) : o.get(id)).then(thaw);
   DB.all = s => run(s, 'readonly', (o, m) => m ? [...m.values()] : o.getAll()).then(a => a.map(thaw));
   DB.put = async (s, v) => { if (v.blob instanceof Blob && (s === 'thumbs' || s === 'blobs' || s === 'files')) v = { id: v.id, type: v.blob.type, buf: await v.blob.arrayBuffer() }; return put(s, v); };
-  const put = (s, v) => run(s, 'readwrite', (o, m) => { m ? m.set(v.id, v) : o.put(v); }).catch(e => {
+  /* "Só consultar", com o Livros aberto em outra aba: esta aba não grava nada */
+  F.soLer = false;
+  const put = (s, v) => F.soLer ? Promise.resolve() : run(s, 'readwrite', (o, m) => { m ? m.set(v.id, v) : o.put(v); }).catch(e => {
     F.toast(e && e.name === 'QuotaExceededError' ? 'Sem espaço no navegador. Exclua um livro que você já leu e tente de novo.' : 'Não foi possível salvar agora.'); throw e;
   });
-  DB.del = (s, id) => run(s, 'readwrite', (o, m) => { m ? m.delete(id) : o.delete(id); });
+  DB.del = (s, id) => F.soLer ? Promise.resolve() : run(s, 'readwrite', (o, m) => { m ? m.delete(id) : o.delete(id); });
   /* tudo o que pertence a um livro tem o identificador dele como prefixo: "livro:chave" */
   const pre = id => IDBKeyRange.bound(id + ':', id + ':\uffff');
   DB.keys = (s, id) => run(s, 'readonly', (o, m) => m ? [...m.keys()].filter(k => k.startsWith(id + ':')) : o.getAllKeys(pre(id)));
   DB.allOf = (s, id) => run(s, 'readonly', (o, m) => m ? [...m.values()].filter(v => v.id.startsWith(id + ':')) : o.getAll(pre(id))).then(a => a.map(thaw));
-  DB.delOf = (s, id) => run(s, 'readwrite', (o, m) => { if (m) { for (const k of [...m.keys()]) if (k.startsWith(id + ':')) m.delete(k); } else o.delete(pre(id)); });
+  DB.ids = s => run(s, 'readonly', (o, m) => m ? [...m.keys()] : o.getAllKeys());
+  DB.delOf = (s, id) => F.soLer ? Promise.resolve() : run(s, 'readwrite', (o, m) => { if (m) { for (const k of [...m.keys()]) if (k.startsWith(id + ':')) m.delete(k); } else o.delete(pre(id)); });
   DB.kv = async (id, v) => v === undefined ? (await DB.get('kv', id))?.v : DB.put('kv', { id, v });
   DB.persistent = () => !!db;
 
@@ -53,13 +56,13 @@
   F.saveFile = async (name, blob, share) => {
     name = name.replace(/[\\/:*?"<>|#&']+/g, ' ').replace(/\s+/g, ' ').trim();
     if (window.claude?.use) {
-      const d = await bridge(); if (!d) return F.toast('Este visualizador não permite salvar arquivos.');
-      try { await d.save({ filename: name, data: blob }); F.toast('Arquivo entregue.'); } catch (e) { F.toast(e.code === 'declined' ? 'Salvamento cancelado.' : 'Não foi possível salvar o arquivo aqui.'); }
-      return;
+      const d = await bridge(); if (!d) { F.toast('Este visualizador não permite salvar arquivos.'); return false; }
+      try { await d.save({ filename: name, data: blob }); F.toast('Arquivo entregue.'); return true; } catch (e) { F.toast(e.code === 'declined' ? 'Salvamento cancelado.' : 'Não foi possível salvar o arquivo aqui.'); }
+      return false;
     }
     const file = new File([blob], name, { type: blob.type });
-    if (share && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    const a = F.el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    if (share && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return true; } catch (e) { if (e.name === 'AbortError') return false; if (e.name === 'NotAllowedError' && share !== 2 && F.pronto) return F.pronto(name, blob); } }
+    const a = F.el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); return true;
   };
   F.openFile = (accept, multiple) => new Promise(ok => {
     const i = F.el('input', { type: 'file', accept, style: 'display:none', 'aria-hidden': 'true' }); if (multiple) i.multiple = true;
@@ -68,15 +71,39 @@
 
   /* ---------- cópia de segurança: um único arquivo .livros (zip) com livros, notas, metas e anotações ---------- */
   const enc = o => new TextEncoder().encode(JSON.stringify(o)), dec = u => JSON.parse(new TextDecoder().decode(u)), KV = ['pastas', 'metas', 'leitura', 'conforto', 'dias', 'cores'];
-  F.exportLib = async () => {
-    const z = {}, types = {}; z['livros.json'] = enc({ formato: 'livros', versao: 2, data: new Date().toISOString(), livros: await DB.all('books'), paginas: await DB.all('pages'), kv: Object.fromEntries(await Promise.all(KV.map(async k => [k, await DB.kv(k)]))) });
-    for (const d of await DB.all('docs')) z['textos/' + d.id + '.json'] = enc(d); for (const s of ['blobs', 'files']) for (const r of await DB.all(s)) { z[s + '/' + encodeURIComponent(r.id)] = new Uint8Array(await r.blob.arrayBuffer()); types[s + '/' + r.id] = r.blob.type; }
-    z['tipos.json'] = enc(types); return new Blob([fflate.zipSync(z, { level: 0 })], { type: 'application/zip' });
+  /* o arquivo é montado aos pedaços e lido um registro por vez: a biblioteca inteira nunca fica na memória */
+  F.exportLib = async passo => {
+    const partes = [], tipos = {}; let buf = [], n = 0, erro = null; const solta = () => { if (buf.length) partes.push(new Blob(buf)); buf = []; n = 0; };
+    const z = new fflate.Zip((e, c) => { if (e) erro = e; else { buf.push(c); n += c.length; if (n > 4e6) solta(); } }), poe = (nome, u) => { const f = new fflate.ZipPassThrough(nome); z.add(f); f.push(u, true); if (erro) throw erro; };
+    poe('livros.json', enc({ formato: 'livros', versao: 2, data: new Date().toISOString(), livros: await DB.all('books'), paginas: await DB.all('pages'), kv: Object.fromEntries(await Promise.all(KV.map(async k => [k, await DB.kv(k)]))) }));
+    const l = []; for (const s of ['docs', 'blobs', 'files']) for (const id of await DB.ids(s)) l.push([s, id]);
+    for (const [i, [s, id]] of l.entries()) { const r = await DB.get(s, id); if (!r) continue; if (s === 'docs') poe('textos/' + id + '.json', enc(r)); else { poe(s + '/' + encodeURIComponent(id), new Uint8Array(await r.blob.arrayBuffer())); tipos[s + '/' + id] = r.blob.type; } if (i % 8 === 0) passo?.(i / l.length); }
+    poe('tipos.json', enc(tipos)); z.end(); if (erro) throw erro; solta(); return new Blob(partes, { type: 'application/zip' });
+  };
+  /* lê o índice do zip e abre só o registro pedido */
+  const lerZip = async file => {
+    const fim = new DataView(await file.slice(Math.max(0, file.size - 66000)).arrayBuffer()); let p = fim.byteLength - 22; while (p >= 0 && fim.getUint32(p, true) !== 0x06054b50) p--; if (p < 0) throw new Error('zip');
+    const v = new DataView(await file.slice(fim.getUint32(p + 16, true), fim.getUint32(p + 16, true) + fim.getUint32(p + 12, true)).arrayBuffer()), td = new TextDecoder(), m = new Map(); for (let i = 0; i + 46 <= v.byteLength && v.getUint32(i, true) === 0x02014b50;) { const a = v.getUint16(i + 28, true); m.set(td.decode(new Uint8Array(v.buffer, i + 46, a)), { c: v.getUint16(i + 10, true), n: v.getUint32(i + 20, true), t: v.getUint32(i + 24, true), o: v.getUint32(i + 42, true) }); i += 46 + a + v.getUint16(i + 30, true) + v.getUint16(i + 32, true); }
+    return { nomes: [...m.keys()], ler: async nome => { const e = m.get(nome); if (!e) return null; const h = new DataView(await file.slice(e.o, e.o + 30).arrayBuffer()), a = e.o + 30 + h.getUint16(26, true) + h.getUint16(28, true), u = new Uint8Array(await file.slice(a, a + e.n).arrayBuffer()); return e.c ? fflate.inflateSync(u, { out: new Uint8Array(e.t) }) : u; } };
+  };
+  /* mesmo livro aqui e na cópia: nada do que está aqui se perde. Marcações, notas, leituras e pastas se somam; o ponto da leitura é o mais recente */
+  F.juntaLivro = (a, c) => {
+    const r = { ...a }, un = (x, y) => [...new Set([...(x || []), ...(y || [])])], igual = a.kind === c.kind && a.len === c.len && a.n === c.n;
+    r.reads = un(a.reads, c.reads).sort((x, y) => x - y); r.pastas = un(a.pastas, c.pastas); r.nota = a.nota || c.nota; for (const k of ['author', 'desc', 'year', 'isbn', 'pub', 'gb']) r[k] = a[k] || c[k]; if (!a.genres?.length) r.genres = c.genres || [];
+    if (c.univ?.n?.length) { const t = new Set((a.univ?.n || []).map(x => JSON.stringify(x))); r.univ = { ...c.univ, ...a.univ, n: [...(a.univ?.n || []), ...c.univ.n.filter(x => !t.has(JSON.stringify(x)))] }; }
+    if (!igual) return r; r.fitas = un(a.fitas, c.fitas).sort((x, y) => x - y); if ((c.opened || 0) > (a.opened || 0)) { r.pos = c.pos; r.started = c.started; r.done = c.done; r.opened = c.opened; } else if (r.reads.length && !r.started) r.done = true;
+    const cruza = (x, y) => (x.f != null) === (y.f != null) && (x.pg || y.pg ? x.pg === y.pg && x.r.some(p => y.r.some(q => Math.abs(p[1] - q[1]) < .004 && p[0] < q[0] + q[2] && q[0] < p[0] + p[2])) : x.a < y.b && y.a < x.b); r.marks = (a.marks || []).map(m => ({ ...m }));
+    for (const m of c.marks || []) { const q = r.marks.filter(x => x.id === m.id || cruza(x, m)); if (!q.length) r.marks.push(m); else if (m.nt && !q.some(x => x.nt)) q[0].nt = m.nt; } return r;
   };
   F.importLib = async file => {
-    let z, d; try { z = fflate.unzipSync(new Uint8Array(await file.arrayBuffer())); d = dec(z['livros.json']); } catch (e) { throw new Error('Este arquivo não é uma cópia de segurança do Livros.'); } if (d.formato !== 'livros' || !Array.isArray(d.livros)) throw new Error('Este arquivo não é uma cópia de segurança do Livros.'); const types = z['tipos.json'] ? dec(z['tipos.json']) : {};
-    for (const k in z) { if (/^textos\//.test(k)) await DB.put('docs', dec(z[k])); const m = /^(blobs|files)\/(.+)$/.exec(k); if (m) { const id = decodeURIComponent(m[2]); await DB.put(m[1], { id, blob: new Blob([z[k]], { type: types[m[1] + '/' + id] || '' }) }); F.dropBlob(id); } }
-    for (const p of d.paginas || []) await DB.put('pages', p); for (const b of d.livros) await DB.put('books', b);
-    const dias = { ...(d.kv?.dias || {}) }, mine = await DB.kv('dias') || {}; for (const k in mine) if (!dias[k] || mine[k].min > dias[k].min) dias[k] = mine[k]; await DB.kv('dias', dias); const pa = await DB.kv('pastas') || [], ids = new Set(pa.map(p => p.id)); await DB.kv('pastas', [...pa, ...(d.kv?.pastas || []).filter(p => !ids.has(p.id))]); for (const k of ['metas', 'leitura', 'conforto', 'cores']) if (d.kv?.[k]) await DB.kv(k, d.kv[k]); if (d.kv?.leitura && !d.kv.conforto?.base) { const c = d.kv.conforto || await DB.kv('conforto'); if (c) await DB.kv('conforto', { ...c, base: 0 }); } return d.livros.length;
+    const ruim = () => new Error('Este arquivo não é uma cópia de segurança do Livros.'); if (F.soLer) throw new Error('Esta aba está só para consulta. Feche a outra e tente de novo.');
+    let z, d, tipos; try { z = await lerZip(file); d = dec(await z.ler('livros.json')); const t = await z.ler('tipos.json'); tipos = t ? dec(t) : {}; } catch (e) { throw ruim(); } if (d.formato !== 'livros' || !Array.isArray(d.livros)) throw ruim();
+    const meus = new Map((await DB.all('books')).map(b => [b.id, b])), vazia = [...meus.values()].every(b => b.fmt === 'Guia'), guia = [...meus.values()].some(b => b.fmt === 'Guia'), fora = new Set(d.livros.filter(b => b.fmt === 'Guia' && guia && !meus.has(b.id) && !b.marks?.length).map(b => b.id)), dono = id => id.split(':')[0], tem = { docs: new Set(await DB.ids('docs')), blobs: new Set(await DB.ids('blobs')), files: new Set(await DB.ids('files')) };
+    for (const k of z.nomes) { const t = /^textos\/(.+)\.json$/.exec(k), m = /^(blobs|files)\/(.+)$/.exec(k); if (t) { if (!tem.docs.has(t[1]) && !fora.has(t[1])) await DB.put('docs', dec(await z.ler(k))); } else if (m) { const id = decodeURIComponent(m[2]); if (tem[m[1]].has(id) || fora.has(dono(id))) continue; await DB.put(m[1], { id, blob: new Blob([await z.ler(k)], { type: tipos[m[1] + '/' + id] || '' }) }); F.dropBlob(id); } }
+    let novos = 0, juntos = 0; const mesmas = new Set(); for (const b of d.livros) { if (fora.has(b.id)) continue; const a = meus.get(b.id); if (!a || (a.st || []).length === (b.st || []).length) mesmas.add(b.id); if (a) juntos++; else novos++; await DB.put('books', a ? F.juntaLivro(a, b) : b); }
+    for (const p of d.paginas || []) { if (!mesmas.has(dono(p.id))) continue; const q = await DB.get('pages', p.id); if (!q || (p.updated || 0) > (q.updated || 0)) await DB.put('pages', p); }
+    const dias = { ...(d.kv?.dias || {}) }, mine = await DB.kv('dias') || {}; for (const k in mine) if (!dias[k] || (mine[k].n || 0) >= (dias[k].n || 0) && mine[k].min >= dias[k].min) dias[k] = mine[k]; else dias[k] = { ...dias[k], n: Math.max(mine[k].n || 0, dias[k].n || 0), min: Math.max(mine[k].min, dias[k].min) }; await DB.kv('dias', dias); const pa = await DB.kv('pastas') || [], ids = new Set(pa.map(p => p.id)); await DB.kv('pastas', [...pa, ...(d.kv?.pastas || []).filter(p => !ids.has(p.id))]);
+    /* as preferências da cópia só entram num aparelho novo, sem livros */
+    for (const k of ['metas', 'leitura', 'conforto', 'cores']) if (d.kv?.[k] && (vazia || await DB.kv(k) === undefined)) await DB.kv(k, d.kv[k]); if (vazia && d.kv?.leitura && !d.kv.conforto?.base) { const c = d.kv.conforto || await DB.kv('conforto'); if (c) await DB.kv('conforto', { ...c, base: 0 }); } return { novos, juntos };
   };
 })();
